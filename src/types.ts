@@ -29,6 +29,8 @@ export interface PluginSettings {
 	vaultOwner?: { vaultId: string; email: string };
 	/** 选择性同步（类型白名单 / 排除文件夹 / 配置目录分类）；载入时经 normalizeSelectiveSettings 补齐 */
 	selective: SelectiveSettings;
+	/** 自动同步开关：默认开；关闭后只有点击同步按钮 / 「立即同步」才触发同步 */
+	autoSync: boolean;
 	debugLog: boolean; // 调试日志开关：开启后设置面板实时展示插件内部 console 输出
 	/** 异常诊断上报开关：默认值随构建环境（正式包开、local/test 关），所有构建均可在设置页开关 */
 	errorReport: boolean;
@@ -74,6 +76,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
 	// 嵌套对象由 defaultSelectiveSettings() 每次现造：DEFAULT_SETTINGS 是模块级单例，
 	// 共享引用会被代码里的原地改写污染（见 index.ts 载入时的 normalizeSelectiveSettings）
 	selective: defaultSelectiveSettings(),
+	autoSync: true,
 	debugLog: false,
 	// 与 reporter 的 BUILD_ENABLED 保持同一口径：正式包默认开，local/test 默认关（inline 比较便于 minify 折叠）
 	errorReport: process.env.PICKPEN_ERROR_REPORT === "1",

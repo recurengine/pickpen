@@ -27,6 +27,7 @@ function settings(overrides: Partial<PluginSettings> = {}): PluginSettings {
 		refreshExpiresAtMs: Date.now() + 30 * 24 * 60 * 60 * 1000,
 		deviceId: "dev-1",
 		selective: defaultSelectiveSettings(),
+		autoSync: true,
 		debugLog: false,
 		errorReport: true,
 		persist: vi.fn(async () => {}),

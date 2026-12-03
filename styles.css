@@ -993,6 +993,12 @@ body.is-mobile .pickpen-password-field {
 	white-space: nowrap;
 }
 
+/* 来源徽标靠右，时间等元信息留左 */
+.pickpen-history-item-meta .pickpen-history-badge.is-auto,
+.pickpen-history-item-meta .pickpen-history-badge.is-manual {
+	margin-left: auto;
+}
+
 .pickpen-history-badge.is-deleted {
 	background: color-mix(in srgb, var(--color-red, #e05252) 18%, transparent);
 	color: var(--color-red, #e05252);
@@ -1000,6 +1006,16 @@ body.is-mobile .pickpen-password-field {
 
 .pickpen-history-item-path {
 	margin-top: 1px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* 移动端版本列表的提交信息：单独一行，超出一行省略 */
+.pickpen-history-item-message {
+	margin-top: 2px;
 	font-size: var(--font-ui-smaller);
 	color: var(--text-muted);
 	white-space: nowrap;
@@ -1106,6 +1122,210 @@ body.is-mobile .pickpen-password-field {
 .pickpen-diff-inner.is-del {
 	background: color-mix(in srgb, var(--color-red, #e05252) 30%, transparent);
 	border-radius: 2px;
+}
+
+/* ===== 同步历史 / 手动同步 ===== */
+
+.pickpen-history-badge.is-auto {
+	background: var(--background-modifier-hover);
+	color: var(--text-muted);
+}
+
+.pickpen-history-badge.is-manual {
+	background: color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+	color: var(--interactive-accent);
+}
+
+.pickpen-history-commit-message {
+	flex-basis: 100%;
+	white-space: pre-wrap;
+	word-break: break-word;
+	color: var(--text-normal);
+}
+
+.pickpen-history-modal.pickpen-sync-history-modal {
+	width: min(1120px, 94vw);
+	height: min(78vh, 760px);
+}
+
+/* 同步历史只保留两栏窄列，把宽度让给内容预览 */
+.pickpen-sync-history-modal .pickpen-history-list-pane {
+	width: 180px;
+}
+
+.pickpen-sync-history-changes-pane {
+	flex: none;
+	width: 180px;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	border-right: 1px solid var(--background-modifier-border);
+	padding-right: var(--size-4-2);
+}
+
+.pickpen-sync-history-tree-scroll {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+}
+
+.pickpen-sync-history-changes-actions {
+	display: flex;
+	padding: var(--size-4-1) 0 var(--size-4-2);
+}
+
+.pickpen-sync-history-changes-actions .button {
+	width: 100%;
+	font-size: var(--font-ui-smaller);
+}
+
+.pickpen-sync-history-message {
+	margin-top: 2px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.pickpen-sync-history-summary {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	min-width: 0;
+	overflow: hidden;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.pickpen-sync-tree {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	font-size: var(--font-ui-small);
+}
+
+.pickpen-sync-tree-row {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+	min-height: 24px;
+	padding-right: var(--size-4-2);
+	border-radius: var(--radius-s);
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.pickpen-sync-tree-row:hover {
+	background: var(--background-modifier-hover);
+}
+
+.pickpen-sync-tree-row.is-selected {
+	background: var(--background-modifier-hover);
+	box-shadow: inset 2px 0 0 var(--interactive-accent);
+}
+
+.pickpen-sync-tree-row.is-deleted .pickpen-sync-tree-name {
+	color: var(--text-muted);
+	text-decoration: line-through;
+}
+
+.pickpen-sync-tree-twisty,
+.pickpen-sync-tree-spacer {
+	flex: none;
+	width: 12px;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	text-align: center;
+}
+
+.pickpen-sync-tree-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.pickpen-sync-tree-count,
+.pickpen-sync-tree-size {
+	flex: none;
+	margin-left: auto;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.pickpen-change-badge {
+	flex: none;
+	padding: 0 6px;
+	border-radius: 999px;
+	font-size: var(--font-ui-smaller);
+	line-height: 1.5;
+	white-space: nowrap;
+}
+
+.pickpen-change-badge.is-add {
+	background: color-mix(in srgb, var(--color-green, #4caf50) 18%, transparent);
+	color: var(--color-green, #4caf50);
+}
+
+.pickpen-change-badge.is-modify {
+	background: color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+	color: var(--interactive-accent);
+}
+
+.pickpen-change-badge.is-delete {
+	background: color-mix(in srgb, var(--color-red, #e05252) 18%, transparent);
+	color: var(--color-red, #e05252);
+}
+
+.pickpen-manual-sync-modal {
+	width: min(520px, 92vw);
+}
+
+.pickpen-manual-sync-desc {
+	margin: 0 0 var(--size-4-4);
+	color: var(--text-muted);
+	line-height: 1.5;
+}
+
+.pickpen-manual-sync-field {
+	margin-bottom: var(--size-4-4);
+}
+
+.pickpen-manual-sync-label-row {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--size-4-2);
+	margin-bottom: var(--size-4-1);
+}
+
+.pickpen-manual-sync-label {
+	font-size: var(--font-ui-small);
+	font-weight: 600;
+	color: var(--text-normal);
+}
+
+.pickpen-manual-sync-counter {
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+	font-variant-numeric: tabular-nums;
+}
+
+.pickpen-manual-sync-counter.is-warning {
+	color: var(--text-warning);
+}
+
+.pickpen-manual-sync-input {
+	width: 100%;
+	min-height: 84px;
+	resize: none;
+	line-height: 1.5;
+}
+
+.pickpen-manual-sync-hint {
+	margin-top: var(--size-4-1);
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
 }
 
 /* ===== 版本历史移动端：桌面同款列表 / 详情两级页面 ===== */
@@ -1349,6 +1569,86 @@ body.is-mobile .pickpen-password-field {
 		padding: 0 12px;
 		font-size: 15px;
 	}
+}
+
+/* —— 同步历史移动端：三级下钻复用历史弹窗骨架 —— */
+.pickpen-sync-tree.is-mobile {
+	flex: 1;
+	min-height: 0;
+	padding: 8px 16px max(20px, env(safe-area-inset-bottom));
+	overflow-y: auto;
+	font-size: 16px;
+}
+
+.pickpen-sync-tree.is-mobile .pickpen-sync-tree-row {
+	min-height: 44px;
+	font-size: 16px;
+}
+
+/* 标题左侧的返回图标：仅移动端下钻页显示 */
+.pickpen-sync-history-modal.is-mobile .pickpen-sync-history-back {
+	position: absolute;
+	top: 50%;
+	left: 8px;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 40px;
+	height: 40px;
+	padding: 0;
+	border: 0;
+	border-radius: 20px;
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-normal);
+	transform: translateY(-50%);
+	cursor: pointer;
+}
+
+.pickpen-sync-history-modal.is-mobile .pickpen-sync-history-back:hover {
+	background: var(--background-modifier-hover);
+}
+
+.pickpen-sync-history-modal.is-mobile .pickpen-sync-history-back svg {
+	width: 22px;
+	height: 22px;
+}
+
+.pickpen-sync-history-modal.is-mobile .pickpen-sync-history-back.is-hidden {
+	display: none;
+}
+
+.pickpen-sync-history-modal.is-mobile .pickpen-history-mobile-actions {
+	padding: 8px 16px;
+}
+
+.pickpen-sync-history-modal.is-mobile .pickpen-sync-history-summary {
+	flex: 1;
+}
+
+.pickpen-sync-history-summary > span {
+	white-space: nowrap;
+}
+
+.pickpen-sync-history-modal.is-mobile .pickpen-sync-history-summary > span:first-child {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* 「恢复所有文件」收纳在摘要行右侧：矮按钮，不与 44px 主操作抢空间 */
+.pickpen-sync-history-modal.is-mobile .pickpen-history-mobile-actions .pickpen-sync-history-restore-all {
+	flex: none;
+	min-height: 36px;
+	padding: 0 12px;
+	border-radius: 18px;
+	font-size: 13px;
+}
+
+.pickpen-sync-history-modal.is-mobile .pickpen-history-restore.is-mobile {
+	padding: 8px 24px;
+	background: var(--background-primary);
 }
 
 /* —— 调试日志面板（设置页，见 settings.ts renderDebugSection） —— */

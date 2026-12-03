@@ -78,8 +78,9 @@ export class Poller {
 		}
 	};
 
-	/** 手动触发立即轮询（绑定/登录后） */
+	/** 手动触发立即轮询（绑定/登录后）；poller 未启动（手动模式）时不发请求 */
 	pollNow(): Promise<void> {
+		if (!this.started) return Promise.resolve();
 		return this.tick();
 	}
 
@@ -107,7 +108,7 @@ export class Poller {
 
 	/** 单次轮询 tick：只读 Head；变化 → 请求 Session（不设 force_audit） */
 	private async tick(): Promise<void> {
-		if (!this.deps.canPoll() || !this.visible) return;
+		if (!this.started || !this.deps.canPoll() || !this.visible) return;
 		if (this.deps.session.isRunning()) return; // Session 运行中：由其结尾合并
 		const known = this.deps.getKnownHead();
 		debugLog.info(`[pickpen][HeadPoller] 轮询任务执行（knownRevision=${known?.revision ?? 0n}）`);

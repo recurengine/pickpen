@@ -473,6 +473,8 @@ class DeletedFilesModal extends Modal {
 		if (this.pathExcluded(path)) {
 			// 该路径当前被类型/文件夹排除规则挡住：写盘成功但不会上传，明确告知避免误会
 			new Notice(`已恢复到 ${path}；该路径当前不在同步范围内，不会上传`);
+		} else if (!this.plugin.settings.autoSync) {
+			new Notice("已恢复；自动同步已关闭，将在下次手动同步时上传");
 		} else {
 			new Notice("已恢复，正在同步…");
 		}

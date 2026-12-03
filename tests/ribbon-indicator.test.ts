@@ -18,6 +18,7 @@ const labelInput = (patch: Partial<RibbonLabelInput> = {}): RibbonLabelInput => 
 	pendingCount: 0,
 	lastSyncAt: 0,
 	allSynced: true,
+	autoSyncEnabled: true,
 	...patch,
 });
 
@@ -42,6 +43,19 @@ describe("ribbonLabel 本地待同步提示", () => {
 	it("与未同步文件并存时两个都报，顺序为先未同步后待同步", () => {
 		expect(ribbonLabel(labelInput({ blockedCount: 1, pendingCount: 2 }))).toBe(
 			"Pickpen Sync：1 个文件未同步 ｜ 2 项本地改动待同步",
+		);
+	});
+});
+
+describe("ribbonLabel 自动同步关闭", () => {
+	it("完成态不再显示「已全部同步」，改为提示点击同步", () => {
+		expect(ribbonLabel(labelInput({ autoSyncEnabled: false }))).toBe(
+			"Pickpen Sync：自动同步已关闭，点击同步",
+		);
+	});
+	it("有本地改动时同时报待同步", () => {
+		expect(ribbonLabel(labelInput({ autoSyncEnabled: false, pendingCount: 2 }))).toBe(
+			"Pickpen Sync：2 项本地改动待同步 ｜ 自动同步已关闭，点击同步",
 		);
 	});
 });

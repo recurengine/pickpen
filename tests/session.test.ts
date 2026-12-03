@@ -380,3 +380,44 @@ describe("ReconcileSession 本地待同步计数", () => {
 		expect(lastStatus(onStatus).pendingCount).toBe(2);
 	});
 });
+
+describe("自动同步门控", () => {
+	it("关闭自动同步：requestRun 不启动运行，requestManualRun 仍启动", async () => {
+		const { deps } = fakeDeps();
+		const session = new ReconcileSession({
+			...deps,
+			isAutoSyncEnabled: () => false,
+		} as never);
+		session.requestRun({ forceAudit: true });
+		expect(session.isRunning()).toBe(false);
+
+		void session.requestManualRun("");
+		expect(session.isRunning()).toBe(true);
+		session.dispose();
+		await tick();
+	});
+
+	it("关闭自动同步：bypassAutoGate 放行", async () => {
+		const { deps } = fakeDeps();
+		const session = new ReconcileSession({
+			...deps,
+			isAutoSyncEnabled: () => false,
+		} as never);
+		session.requestRun({ forceAudit: true, bypassAutoGate: true });
+		expect(session.isRunning()).toBe(true);
+		session.dispose();
+		await tick();
+	});
+
+	it("开启自动同步：requestRun 正常启动", async () => {
+		const { deps } = fakeDeps();
+		const session = new ReconcileSession({
+			...deps,
+			isAutoSyncEnabled: () => true,
+		} as never);
+		session.requestRun();
+		expect(session.isRunning()).toBe(true);
+		session.dispose();
+		await tick();
+	});
+});

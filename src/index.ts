@@ -21,6 +21,7 @@ import type { QueuedReport } from "./error-report/types";
 import { ErrorReportItemSchema, ReportErrorsRequestSchema } from "./gen/proto/errorreport/error_report_pb";
 import { installHistoryFeature } from "./history-view";
 import { createLocalKV } from "./local-kv";
+import { ManualSyncModal } from "./manual-sync-modal";
 import { planLegacyMigration, SessionStore, stripSessionKeys, vaultScopeKey } from "./session-store";
 import { RemoteClient, getClientOS, isSnapshotChanged } from "./remote-connect";
 import {
@@ -36,6 +37,7 @@ import { PickpenSettingTab } from "./settings";
 import { setupStage, SetupGuideModal, type SetupStage } from "./setup-guide";
 import { localDateKey, StorageLimitModal } from "./storage-limit-alert";
 import { syncResultMessage } from "./sync-result";
+import { installSyncHistoryFeature } from "./sync-history-view";
 import { evaluateVersionPolicy, shouldNotifyVersion, versionModalKey, type UpdateVerdict, type VersionModalMode } from "./version-check";
 import { VersionGateModal } from "./version-gate";
 import {
@@ -289,6 +291,7 @@ export default class PickpenPlugin extends Plugin {
 			initialStorageLimitExceeded: this.sessionStore.storageLimitAlertActive,
 			notifyConfigReload: () => new Notice("配置已同步，重载 Obsidian 后生效"),
 			pauseSync: (reason) => this.pauseSync(reason),
+			isAutoSyncEnabled: () => this.settings.autoSync,
 			onStatus: (s) => {
 				syncState.update({
 					sessionRunning: s.running,
@@ -316,7 +319,7 @@ export default class PickpenPlugin extends Plugin {
 		this.poller = new Poller({
 			remote: this.remote,
 			session: this.session,
-			canPoll: () => !!this.settings.accessToken && !!this.settings.vaultId && !syncState.pausedReason,
+			canPoll: () => !!this.settings.accessToken && !!this.settings.vaultId && !!this.settings.autoSync && !syncState.pausedReason,
 			pauseSync: (reason) => this.pauseSync(reason),
 			getKnownHead: () => {
 				const base = this.baseStore.getBase();
@@ -339,7 +342,7 @@ export default class PickpenPlugin extends Plugin {
 				this.showStorageLimitAlert(true);
 				return;
 			}
-			void this.syncNow();
+			this.onSyncButtonClick();
 		});
 		this.addRibbonIcon(PICKPEN_ICON_ID, "Pickpen Sync 设置", () => {
 			this.settingTab.openInSystemSettings();
@@ -353,7 +356,7 @@ export default class PickpenPlugin extends Plugin {
 			id: "sync-now",
 			name: "立即同步",
 			callback: () => {
-				void this.syncNow();
+				this.onSyncButtonClick();
 			},
 		});
 
@@ -362,6 +365,9 @@ export default class PickpenPlugin extends Plugin {
 
 		// 已删除的文件：命令面板入口 + 设置「同步」区 [查看]（specs/sync/spec.md 需求 3）
 		installDeletedFilesFeature(this);
+
+		// 同步历史：命令面板入口 + 设置「同步」区 [查看]
+		installSyncHistoryFeature(this);
 
 		this.updateDebugHook();
 
@@ -388,14 +394,19 @@ export default class PickpenPlugin extends Plugin {
 			reportMessage("startup", "sync_base_corrupt", { baseLoadResult: loadResult });
 		}
 		await this.pendingStore.load();
-		// ② 注册 vault 事件（只维护 dirty_paths + requestRun，spec §5）
+		// ② 注册 vault 事件（只维护 dirty_paths + requestRun，spec §5）。
+		// 事件只注册一次；关闭自动同步时由 Session 门控 requestRun，不 unload/register（避免旧 EventRef 重复）
 		this.localHint.register();
-		// ③ 启动 Head 轮询与低频完整审计定时器（分离，spec §10）
-		this.poller.start();
+		// ③ 启动 Head 轮询与低频完整审计定时器（分离，spec §10）；手动模式下不启动轮询与首轮同步
+		if (this.settings.autoSync) {
+			this.poller.start();
+		}
 		// ④ 启动场景：force_audit（spec §9.2 场景 1；loadResult 异常同样是完整审计场景）
 		// interactive：加密仓库会在启动时直接要求解锁，而不是静默停在暂停态
 		const forceAudit = loadResult !== "ok" || this.pendingStore.getPending() !== null;
-		this.session.requestRun({ forceAudit: true, interactive: true });
+		if (this.settings.autoSync) {
+			this.session.requestRun({ forceAudit: true, interactive: true });
+		}
 		void forceAudit;
 		// ⑤ 版本检查：与是否登录、是否绑定仓库无关（服务端接口免鉴权）
 		this.startVersionCheck();
@@ -570,8 +581,32 @@ export default class PickpenPlugin extends Plugin {
 		modal.open();
 	}
 
+	// onSyncButtonClick 同步按钮入口：自动同步开启时直接同步；关闭时先收集提交信息
+	private onSyncButtonClick(): void {
+		const stage = setupStage(this.settings);
+		if (stage === "login") {
+			new Notice("请先登录并绑定仓库");
+			this.settingTab.openInSystemSettings({ focus: "account" });
+			return;
+		}
+		if (stage === "bind") {
+			new Notice("请先选择要绑定的仓库");
+			openVaultManager(this.app, this);
+			return;
+		}
+		if (!this.settings.autoSync) {
+			if (this.session.isRunning()) {
+				new Notice("同步进行中…"); // 运行中不弹框，避免填写的提交信息被合并后丢弃
+				return;
+			}
+			new ManualSyncModal(this.app, (message) => void this.syncNow(message)).open();
+			return;
+		}
+		void this.syncNow();
+	}
+
 	// syncNow 立即同步（命令面板 / ribbon）；未完成配置时改为把用户送到对应入口，不留死胡同
-	private async syncNow(): Promise<void> {
+	private async syncNow(message = ""): Promise<void> {
 		const stage = setupStage(this.settings);
 		if (stage === "login") {
 			new Notice("请先登录并绑定仓库");
@@ -586,13 +621,25 @@ export default class PickpenPlugin extends Plugin {
 		// 用户主动同步：加密仓库会先弹出解锁窗；同步结束时给一条结果回执。
 		// 有内容变化 / 远端落地的轮次结束都会原子写 Base，所以 Base 根哈希变了就是「同步到了东西」。
 		const beforeRoot = this.baseStore?.getBase()?.base_root_hash ?? "";
-		const done = this.session.requestManualRun();
+		const done = this.session.requestManualRun(message);
 		if (!done) {
 			new Notice("同步进行中…"); // 已有同步在跑：本次并入下一轮
 			return;
 		}
 		await done;
 		if (this.unloaded) return; // 卸载途中不再提示
+		// 手动模式填了提交信息但没有产生新提交（纯拉取/无变化/CAS 失败）：明确告知未保存。
+		// 若有错误/暂停/容量问题则继续走通用回执，不能把失败误报成「没有改动」。
+		if (
+			message &&
+			!this.session.lastManualRunCommitted() &&
+			!syncState.lastError &&
+			!syncState.pausedReason &&
+			!syncState.storageLimitExceeded
+		) {
+			new Notice("本次同步没有产生新提交，提交信息未保存");
+			return;
+		}
 		this.noticeSyncResult(
 			syncResultMessage({
 				pausedReason: syncState.pausedReason,
@@ -640,6 +687,12 @@ export default class PickpenPlugin extends Plugin {
 		if (file instanceof TFile) void this.app.workspace.getLeaf(false).openFile(file);
 	}
 
+	/** 设置变更（如自动同步开关）后刷新 Ribbon 与设置页状态卡文案 */
+	refreshSyncUi(): void {
+		this.updateRibbon();
+		syncState.update({});
+	}
+
 	private updateRibbon(): void {
 		if (!this.ribbonEl) return;
 		const storageLimitExceeded = syncState.storageLimitExceeded;
@@ -654,6 +707,7 @@ export default class PickpenPlugin extends Plugin {
 			pendingCount: syncState.pendingCount,
 			lastSyncAt: syncState.lastSyncAt,
 			allSynced: syncState.allSynced,
+			autoSyncEnabled: this.settings.autoSync,
 		});
 		// 提示只走 aria-label（Obsidian 自绘提示读它，与原生 Ribbon 按钮同款：右侧 + 300ms 延迟）。
 		// 不要再写 title：那会额外弹出一个浏览器原生提示，鼠标悬停时两个提示叠在一起。
@@ -1144,7 +1198,9 @@ export default class PickpenPlugin extends Plugin {
 			this.session.reset();
 			await this.adoptVaultKey(info, password);
 			this.syncVaultLockState();
-			this.session.requestRun({ forceAudit: true, interactive: true });
+			// 开启加密后必须立即把所有内容以密文重传，否则仓库已标记加密但清单仍引用明文；
+			// 该收尾同步属于一致性动作，不受自动同步开关门控（记为自动同步）
+			this.session.requestRun({ forceAudit: true, interactive: true, bypassAutoGate: true });
 		} finally {
 			this.localKeyOp--;
 		}
@@ -1226,7 +1282,9 @@ export default class PickpenPlugin extends Plugin {
 			this.session.resumeAfterMigration();
 			if (!prevPaused) this.resumeSync();
 			else this.pauseSync(prevPaused);
-			if (migrated && !prevPaused) this.session.requestRun({ forceAudit: true, interactive: true });
+			if (migrated && !prevPaused) {
+				this.session.requestRun({ forceAudit: true, interactive: true, bypassAutoGate: true });
+			}
 		}
 	}
 
@@ -1346,7 +1404,11 @@ export default class PickpenPlugin extends Plugin {
 		this.resumeSync();
 		await this.saveSettings();
 		debugLog.info("[pickpen] 已绑定仓库");
-		new Notice(`已绑定仓库：${name}`);
+		new Notice(
+			this.settings.autoSync
+				? `已绑定仓库：${name}`
+				: `已绑定仓库：${name}；自动同步已关闭，点击同步按钮开始同步`,
+		);
 		// 加密仓库必须先解锁才能读盘算哈希：绑定是用户主动操作，直接弹解锁窗
 		const info = await this.adoptVaultState(vaultId);
 		if (info?.encrypted) {

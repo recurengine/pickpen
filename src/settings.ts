@@ -19,6 +19,7 @@ import { openFolderExclusionManager } from "./selective-view";
 import { AUDIO_EXTS, IMAGE_EXTS, PDF_EXTS, VIDEO_EXTS } from "./sync/selective";
 import { formatProgress, progressPercent } from "./sync/progress";
 import { formatTransferSize } from "./sync/transfer-journal";
+import { openSyncHistory } from "./sync-history-view";
 import { StatusRefresh } from "./status-refresh";
 import { openSettingsTab } from "./system-settings";
 import { syncState, type SyncState } from "./sync-state";
@@ -82,8 +83,8 @@ export class PickpenSettingTab extends PluginSettingTab {
 			this.sectionGroup("account", "账号和仓库", "登录、仓库绑定与端到端加密解锁状态", [
 				"登录", "退出登录", "邮箱", "验证码", "注册", "邀请码", "绑定仓库", "仓库管理", "加密", "密码", "解锁",
 			]),
-			this.sectionGroup("sync", "同步", "文件类型、排除文件夹与配置文件同步", [
-				"同步", "选择性同步", "同步图片", "同步音频", "同步视频", "同步 PDF", "其他类型", "排除文件夹", "排除",
+			this.sectionGroup("sync", "同步", "自动同步、同步历史、文件类型、排除文件夹与配置文件同步", [
+				"同步", "自动同步", "手动同步", "提交信息", "同步历史", "同步记录", "选择性同步", "同步图片", "同步音频", "同步视频", "同步 PDF", "其他类型", "排除文件夹", "排除",
 				"同步配置文件", "主要设置", "外观", "主题", "CSS 片段", "快捷键", "核心插件", "第三方插件",
 				"已删除的文件", "删除", "恢复",
 			]),
@@ -621,6 +622,38 @@ class PickpenSettingsView {
 		// 分区标题由声明式分组提供
 		const sectionEl = containerEl.createDiv({ cls: "pickpen-settings-section pickpen-sync-section" });
 
+		// 自动同步开关（第一行）：关闭后只有点击同步按钮才同步
+		new Setting(sectionEl)
+			.setName("自动同步")
+			.setDesc("关闭后仅在点击同步按钮时同步；本地改动仍会被记录，等待手动同步上传。")
+			.addToggle((toggle) =>
+				toggle.setValue(settings.autoSync).onChange(async (value) => {
+					settings.autoSync = value;
+					await this.plugin.saveSettings();
+					if (value) {
+						this.plugin.poller.start();
+						this.plugin.session.requestRun({ forceAudit: true, interactive: true });
+					} else {
+						this.plugin.poller.stop();
+					}
+					this.plugin.refreshSyncUi();
+				}),
+			);
+
+		// 同步历史：位于「已删除的文件」上方
+		new Setting(sectionEl)
+			.setName("同步历史")
+			.setDesc("查看每次同步的来源、提交信息与变更文件内容。")
+			.addButton((btn) =>
+				btn.setButtonText("查看").onClick(() => {
+					if (!settings.accessToken || !settings.vaultId) {
+						new Notice("请先登录并绑定仓库");
+						return;
+					}
+					openSyncHistory(this.app, this.plugin);
+				}),
+			);
+
 		// 已删除的文件（需求 3）：位置对齐官方「设置 → 同步 → 已删除文件」
 		new Setting(sectionEl)
 			.setName("已删除的文件")
@@ -1065,6 +1098,8 @@ export function deriveStatus(
 	// 冲突副本不是同步失败（两边内容都在），所以排在「同步中」之后、完成态之前：黄色提醒而非红色
 	if (state.conflictCopyPaths.length > 0)
 		return { mod: "yellow", text: `同步完成，有 ${state.conflictCopyPaths.length} 个冲突副本待处理` };
+	// 自动同步关闭：即使没有待同步项，也不能显示「已全部同步」
+	if (settings.autoSync === false) return { mod: "yellow", text: "自动同步已关闭，点击同步按钮手动同步" };
 	return { mod: "green", text: "已全部同步" };
 }
 

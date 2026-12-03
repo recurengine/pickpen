@@ -16,7 +16,8 @@ import {
 import { openForLocal, vaultKeys } from "./crypto/vault-key-store";
 import { debugLog } from "./debug-log";
 import type PickpenPlugin from "./index";
-import { FileVersionState, type FileVersionInfo } from "./gen/proto/sync/sync.ext_pb";
+import { FileVersionState, SyncSource, type FileVersionInfo } from "./gen/proto/sync/sync.ext_pb";
+import { decodeCommitMessage } from "./sync/commit-message";
 import { decodeStoredPath } from "./sync/path-codec";
 import { isExternalPath, restoreRejectReason } from "./sync/path";
 import { isBlobNotReferenced, isUnauthenticated } from "./remote-connect";
@@ -50,6 +51,12 @@ export function isBinaryContent(content: Uint8Array): boolean {
 		if (content[i] === 0) return true;
 	}
 	return false;
+}
+
+/** versionSourceLabel 版本来源徽标文案；无记录的历史数据（UNSPECIFIED）按自动展示 */
+export function versionSourceLabel(source: SyncSource): { text: string; cls: string } {
+	if (source === SyncSource.MANUAL) return { text: "手动", cls: "is-manual" };
+	return { text: "自动", cls: "is-auto" };
 }
 
 // installHistoryFeature 注册右键菜单「拾笔版本历史」与命令面板入口；
@@ -391,6 +398,7 @@ class HistoryModal extends Modal {
 		const generation = ++this.renderGeneration;
 		this.disposeMarkdown();
 		this.previewBodyEl.empty();
+		// 移动端提交信息已在版本列表单独一行展示，内容区不再重复
 		if (Platform.isMobile) this.previewHeadEl.empty();
 		else this.renderPreviewHead(v);
 
@@ -499,11 +507,25 @@ class HistoryModal extends Modal {
 			}
 			// 路径加密仓库：历史行的 path 是 token，展示前用 enc_path 还原；
 			// 迁移前的旧行 path_encrypted=false，原样保留明文路径。
+			// E2EE 仓库的提交信息是密文：锁定且有密文时补一次解锁，失败则显示占位。
+			if (resp.versions.some((v) => v.messageEncrypted) && vaultKeys.isLocked()) {
+				await this.plugin.ensureVaultUnlocked(true);
+			}
 			for (const version of resp.versions) {
 				try {
 					version.path = await decodeStoredPath(version.path, version.encPath, version.pathEncrypted);
 				} catch {
 					version.path = "（无法解密路径）";
+				}
+				if (!version.message || !version.messageEncrypted) continue;
+				if (vaultKeys.isLocked()) {
+					version.message = "（解锁后查看提交信息）";
+					continue;
+				}
+				try {
+					version.message = await decodeCommitMessage(version.message, true);
+				} catch {
+					version.message = "（无法解密提交信息）";
 				}
 			}
 			if (first) this.versions = [];
@@ -553,7 +575,7 @@ class HistoryModal extends Modal {
 		}
 	}
 
-	// renderItem 单个版本行：时间/大小/状态徽标 + 当时路径（与当前路径不同时显示）
+	// renderItem 单个版本行：时间/状态徽标 + 当时路径（与当前路径不同时显示）
 	private renderItem(v: FileVersionInfo, mobile = false): void {
 		const isSelected = this.selected === v;
 		const item = this.listEl.createDiv({
@@ -561,9 +583,14 @@ class HistoryModal extends Modal {
 		});
 		const meta = item.createDiv({ cls: "pickpen-history-item-meta" });
 		meta.createDiv({ cls: "pickpen-history-item-time", text: formatHistoryTime(v.createdAt) });
-		meta.createDiv({ cls: "pickpen-history-item-size", text: formatHistorySize(v.size) });
+		const source = versionSourceLabel(v.source);
+		meta.createDiv({ cls: `pickpen-history-badge ${source.cls}`, text: source.text });
 		if (v.state === FileVersionState.FILE_VERSION_DELETED) {
 			meta.createDiv({ cls: "pickpen-history-badge is-deleted", text: "已删除" });
+		}
+		// 移动端把提交信息放在列表里单独一行（一行省略），详情页不再重复
+		if (mobile && v.message) {
+			item.createDiv({ cls: "pickpen-history-item-message", text: v.message });
 		}
 		if (v.path !== this.currentPath) {
 			item.createDiv({ cls: "pickpen-history-item-path", text: `当时路径：${v.path}` });
@@ -585,6 +612,16 @@ class HistoryModal extends Modal {
 		if (v.path !== this.currentPath) {
 			this.previewHeadEl.createSpan({ text: `当时路径：${v.path}` });
 		}
+		this.renderCommitInfo(v);
+	}
+
+	// renderCommitInfo 提交信息（桌面预览头；移动端在版本列表展示）
+	private renderCommitInfo(v: FileVersionInfo): void {
+		if (!v.message) return;
+		this.previewHeadEl.createDiv({
+			cls: "pickpen-history-commit-message",
+			text: `提交信息：${v.message}`,
+		});
 	}
 
 
@@ -643,7 +680,11 @@ class HistoryModal extends Modal {
 		}
 		// adapter 写盘不触发 vault 事件，必须显式传 dirtyPaths 才会被扫描上传
 		this.plugin.session.requestRun({ dirtyPaths: new Set([this.currentPath]) });
-		new Notice("已恢复该版本，正在同步…");
+		new Notice(
+			this.plugin.settings.autoSync
+				? "已恢复该版本，正在同步…"
+				: "已恢复该版本；自动同步已关闭，将在下次手动同步时上传",
+		);
 		this.close();
 	}
 
@@ -667,7 +708,7 @@ class HistoryModal extends Modal {
 }
 
 // renderDiff 行级 diff 渲染：+ 绿底 / − 红底 / 未变普通；行内高亮段深色；空行 ± 占位保持行高
-function renderDiff(container: HTMLElement, lines: DiffLine[]): void {
+export function renderDiff(container: HTMLElement, lines: DiffLine[]): void {
 	const box = container.createDiv({ cls: "pickpen-history-diff" });
 	for (const line of lines) {
 		const row = box.createDiv({

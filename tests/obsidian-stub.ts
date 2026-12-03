@@ -52,6 +52,8 @@ export class Setting {}
 export class PluginSettingTab {}
 export class ButtonComponent {}
 export class ToggleComponent {}
+export class TextComponent {}
+export class SearchComponent {}
 export class Component {}
 export const MarkdownRenderer = {}
 

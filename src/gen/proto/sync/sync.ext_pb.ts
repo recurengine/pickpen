@@ -9,7 +9,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file sync/sync.ext.proto.
  */
 export const file_sync_sync_ext: GenFile = /*@__PURE__*/
-  fileDesc("ChNzeW5jL3N5bmMuZXh0LnByb3RvEgRzeW5jIoEBCg5WYXVsdEtleVBhcmFtcxIPCgd2ZXJzaW9uGAEgASgFEgsKA2tkZhgCIAEoBRIQCghrZGZfc2FsdBgDIAEoCRIWCg5rZGZfaXRlcmF0aW9ucxgEIAEoBRISCgp3cmFwX25vbmNlGAUgASgJEhMKC3dyYXBwZWRfa2V5GAYgASgJIuIBCglWYXVsdEluZm8SEAoIdmF1bHRfaWQYASABKAMSDAoEbmFtZRgCIAEoCRIQCghyZXZpc2lvbhgDIAEoAxIRCglyb290X2hhc2gYBCABKAkSEQoJZW5jcnlwdGVkGAUgASgIEhMKC2tleV92ZXJzaW9uGAYgASgDEigKCmtleV9wYXJhbXMYByABKAsyFC5zeW5jLlZhdWx0S2V5UGFyYW1zEh8KF3BhdGhfZW5jcnlwdGlvbl92ZXJzaW9uGAggASgFEh0KFXJlcXVpcmVkX2UyZWVfdmVyc2lvbhgJIAEoBSITChFMaXN0VmF1bHRzUmVxdWVzdCJPCg9MaXN0VmF1bHRzUmVwbHkSHwoGdmF1bHRzGAEgAygLMg8uc3luYy5WYXVsdEluZm8SGwoTc2VydmVyX2UyZWVfdmVyc2lvbhgCIAEoBSJkChJDcmVhdGVWYXVsdFJlcXVlc3QSDAoEbmFtZRgBIAEoCRIoCgprZXlfcGFyYW1zGAIgASgLMhQuc3luYy5WYXVsdEtleVBhcmFtcxIWCg5wYXRoX2VuY3J5cHRlZBgDIAEoCCIyChBDcmVhdGVWYXVsdFJlcGx5Eh4KBXZhdWx0GAEgASgLMg8uc3luYy5WYXVsdEluZm8iOAoSVXBkYXRlVmF1bHRSZXF1ZXN0EhAKCHZhdWx0X2lkGAEgASgDEhAKCG5ld19uYW1lGAIgASgJIjIKEFVwZGF0ZVZhdWx0UmVwbHkSHgoFdmF1bHQYASABKAsyDy5zeW5jLlZhdWx0SW5mbyImChJEZWxldGVWYXVsdFJlcXVlc3QSEAoIdmF1bHRfaWQYASABKAMiMgoQRGVsZXRlVmF1bHRSZXBseRIeCgV2YXVsdBgBIAEoCzIPLnN5bmMuVmF1bHRJbmZvIloKHEVuYWJsZVZhdWx0RW5jcnlwdGlvblJlcXVlc3QSEAoIdmF1bHRfaWQYASABKAMSKAoKa2V5X3BhcmFtcxgCIAEoCzIULnN5bmMuVmF1bHRLZXlQYXJhbXMiPAoaRW5hYmxlVmF1bHRFbmNyeXB0aW9uUmVwbHkSHgoFdmF1bHQYASABKAsyDy5zeW5jLlZhdWx0SW5mbyJTChVVcGRhdGVWYXVsdEtleVJlcXVlc3QSEAoIdmF1bHRfaWQYASABKAMSKAoKa2V5X3BhcmFtcxgCIAEoCzIULnN5bmMuVmF1bHRLZXlQYXJhbXMiNQoTVXBkYXRlVmF1bHRLZXlSZXBseRIeCgV2YXVsdBgBIAEoCzIPLnN5bmMuVmF1bHRJbmZvIlIKCVBhdGhSZWtleRIPCgdmaWxlX2lkGAEgASgJEhAKCG9sZF9wYXRoGAIgASgJEhAKCG5ld19wYXRoGAMgASgJEhAKCGVuY19wYXRoGAQgASgJIqYBCiBFbmFibGVWYXVsdFBhdGhFbmNyeXB0aW9uUmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoAxIZChFleHBlY3RlZF9yZXZpc2lvbhgCIAEoAxIaChJleHBlY3RlZF9yb290X2hhc2gYAyABKAkSGAoQdGFyZ2V0X3Jvb3RfaGFzaBgEIAEoCRIfCgZyZWtleXMYBSADKAsyDy5zeW5jLlBhdGhSZWtleSJACh5FbmFibGVWYXVsdFBhdGhFbmNyeXB0aW9uUmVwbHkSHgoFdmF1bHQYASABKAsyDy5zeW5jLlZhdWx0SW5mbyJYChNHZXRWYXVsdEhlYWRSZXF1ZXN0EhAKCHZhdWx0X2lkGAEgASgDEhYKDmtub3duX3JldmlzaW9uGAIgASgDEhcKD2tub3duX3Jvb3RfaGFzaBgDIAEoCSKLAgoRR2V0VmF1bHRIZWFkUmVwbHkSEAoIdmF1bHRfaWQYASABKAMSEAoIcmV2aXNpb24YAiABKAMSEQoJcm9vdF9oYXNoGAMgASgJEhEKCXVuY2hhbmdlZBgEIAEoCBIYChBzeW5jX2ludGVydmFsX21zGAUgASgDEhkKEWxvY2FsX2RlYm91bmNlX21zGAYgASgDEhsKE21heF9maWxlX3NpemVfYnl0ZXMYByABKAMSEQoJZW5jcnlwdGVkGAggASgIEhMKC2tleV92ZXJzaW9uGAkgASgDEh8KF3BhdGhfZW5jcnlwdGlvbl92ZXJzaW9uGAsgASgFSgQIChALUgtkaXJlY3RfYmxvYiJdChJHZXRNYW5pZmVzdFJlcXVlc3QSEAoIdmF1bHRfaWQYASABKAMSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKAMSGgoSZXhwZWN0ZWRfcm9vdF9oYXNoGAMgASgJIk4KEEdldE1hbmlmZXN0UmVwbHkSEAoIcmV2aXNpb24YASABKAMSEQoJcm9vdF9oYXNoGAIgASgJEhUKDW1hbmlmZXN0X2pzb24YAyABKAwiMwoPSGFzQmxvYnNSZXF1ZXN0EhAKCHZhdWx0X2lkGAEgASgDEg4KBmhhc2hlcxgCIAMoCSIhCg1IYXNCbG9ic1JlcGx5EhAKCGV4aXN0aW5nGAEgAygJIk8KDlB1dEJsb2JSZXF1ZXN0EhAKCHZhdWx0X2lkGAEgASgDEgwKBGhhc2gYAiABKAkSDAoEc2l6ZRgDIAEoAxIPCgdjb250ZW50GAQgASgMIiAKDFB1dEJsb2JSZXBseRIQCghleGlzdGluZxgBIAEoCCKAAQoOR2V0QmxvYlJlcXVlc3QSEAoIdmF1bHRfaWQYASABKAMSDAoEaGFzaBgCIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgDIAEoAxIaChJleHBlY3RlZF9yb290X2hhc2gYBCABKAkSFwoPaGlzdG9yeV9maWxlX2lkGAUgASgJIi0KDEdldEJsb2JSZXBseRIMCgRzaXplGAEgASgDEg8KB2NvbnRlbnQYAiABKAwigwEKEUdldEJsb2JVUkxSZXF1ZXN0EhAKCHZhdWx0X2lkGAEgASgDEgwKBGhhc2gYAiABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAyABKAMSGgoSZXhwZWN0ZWRfcm9vdF9oYXNoGAQgASgJEhcKD2hpc3RvcnlfZmlsZV9pZBgFIAEoCSJACg9HZXRCbG9iVVJMUmVwbHkSCwoDdXJsGAEgASgJEhIKCmV4cGlyZXNfYXQYAiABKAMSDAoEc2l6ZRgDIAEoAyJIChhQcmVwYXJlQmxvYlVwbG9hZFJlcXVlc3QSEAoIdmF1bHRfaWQYASABKAMSDAoEaGFzaBgCIAEoCRIMCgRzaXplGAMgASgDIksKFlByZXBhcmVCbG9iVXBsb2FkUmVwbHkSEAoIZXhpc3RpbmcYASABKAgSCwoDdXJsGAIgASgJEhIKCmV4cGlyZXNfYXQYAyABKAMiWgoITXV0YXRpb24SIAoDcHV0GAEgASgLMhEuc3luYy5QdXRNdXRhdGlvbkgAEiYKBmRlbGV0ZRgCIAEoCzIULnN5bmMuRGVsZXRlTXV0YXRpb25IAEIECgJvcCKBAQoLUHV0TXV0YXRpb24SDAoEcGF0aBgBIAEoCRIUCgxjb250ZW50X2hhc2gYAiABKAkSDAoEc2l6ZRgDIAEoAxIPCgdmaWxlX2lkGAQgASgJEh0KBGtpbmQYBSABKA4yDy5zeW5jLkVudHJ5S2luZBIQCghlbmNfcGF0aBgGIAEoCSIwCg5EZWxldGVNdXRhdGlvbhIMCgRwYXRoGAEgASgJEhAKCGVuY19wYXRoGAIgASgJIp0BChVDb21taXRTbmFwc2hvdFJlcXVlc3QSEAoIdmF1bHRfaWQYASABKAMSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKAMSGgoSZXhwZWN0ZWRfcm9vdF9oYXNoGAMgASgJEhgKEHRhcmdldF9yb290X2hhc2gYBCABKAkSIQoJbXV0YXRpb25zGAUgAygLMg4uc3luYy5NdXRhdGlvbiJLChNDb21taXRTbmFwc2hvdFJlcGx5EhAKCHJldmlzaW9uGAEgASgDEhEKCXJvb3RfaGFzaBgCIAEoCRIPCgdjaGFuZ2VkGAMgASgIImMKF0xpc3RGaWxlVmVyc2lvbnNSZXF1ZXN0EhAKCHZhdWx0X2lkGAEgASgDEg8KB2ZpbGVfaWQYAiABKAkSEQoJcGFnZV9zaXplGAMgASgDEhIKCnBhZ2VfdG9rZW4YBCABKAkiywEKD0ZpbGVWZXJzaW9uSW5mbxIPCgdmaWxlX2lkGAEgASgJEgwKBHBhdGgYAiABKAkSEAoIcmV2aXNpb24YAyABKAMSJQoFc3RhdGUYBCABKA4yFi5zeW5jLkZpbGVWZXJzaW9uU3RhdGUSFAoMY29udGVudF9oYXNoGAUgASgJEgwKBHNpemUYBiABKAMSEgoKY3JlYXRlZF9hdBgHIAEoAxIQCghlbmNfcGF0aBgIIAEoCRIWCg5wYXRoX2VuY3J5cHRlZBgJIAEoCCJrChVMaXN0RmlsZVZlcnNpb25zUmVwbHkSJwoIdmVyc2lvbnMYASADKAsyFS5zeW5jLkZpbGVWZXJzaW9uSW5mbxIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSEAoIaGFzX21vcmUYAyABKAgiigEKC0RlbGV0ZWRGaWxlEg8KB2ZpbGVfaWQYASABKAkSDAoEcGF0aBgCIAEoCRIQCghyZXZpc2lvbhgDIAEoAxIMCgRzaXplGAQgASgDEhIKCmRlbGV0ZWRfYXQYBSABKAMSEAoIZW5jX3BhdGgYBiABKAkSFgoOcGF0aF9lbmNyeXB0ZWQYByABKAgiUgoXTGlzdERlbGV0ZWRGaWxlc1JlcXVlc3QSEAoIdmF1bHRfaWQYASABKAMSEQoJcGFnZV9zaXplGAIgASgDEhIKCnBhZ2VfdG9rZW4YAyABKAkiZAoVTGlzdERlbGV0ZWRGaWxlc1JlcGx5EiAKBWZpbGVzGAEgAygLMhEuc3luYy5EZWxldGVkRmlsZRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSEAoIaGFzX21vcmUYAyABKAgqUAoJRW50cnlLaW5kEhoKFkVOVFJZX0tJTkRfVU5TUEVDSUZJRUQQABITCg9FTlRSWV9LSU5EX0ZJTEUQARISCg5FTlRSWV9LSU5EX0RJUhACKmkKEEZpbGVWZXJzaW9uU3RhdGUSIgoeRklMRV9WRVJTSU9OX1NUQVRFX1VOU1BFQ0lGSUVEEAASFwoTRklMRV9WRVJTSU9OX0FDVElWRRABEhgKFEZJTEVfVkVSU0lPTl9ERUxFVEVEEAIyxAkKC1N5bmNTZXJ2aWNlEjwKCkxpc3RWYXVsdHMSFy5zeW5jLkxpc3RWYXVsdHNSZXF1ZXN0GhUuc3luYy5MaXN0VmF1bHRzUmVwbHkSPwoLQ3JlYXRlVmF1bHQSGC5zeW5jLkNyZWF0ZVZhdWx0UmVxdWVzdBoWLnN5bmMuQ3JlYXRlVmF1bHRSZXBseRI/CgtVcGRhdGVWYXVsdBIYLnN5bmMuVXBkYXRlVmF1bHRSZXF1ZXN0GhYuc3luYy5VcGRhdGVWYXVsdFJlcGx5Ej8KC0RlbGV0ZVZhdWx0Ehguc3luYy5EZWxldGVWYXVsdFJlcXVlc3QaFi5zeW5jLkRlbGV0ZVZhdWx0UmVwbHkSXQoVRW5hYmxlVmF1bHRFbmNyeXB0aW9uEiIuc3luYy5FbmFibGVWYXVsdEVuY3J5cHRpb25SZXF1ZXN0GiAuc3luYy5FbmFibGVWYXVsdEVuY3J5cHRpb25SZXBseRJICg5VcGRhdGVWYXVsdEtleRIbLnN5bmMuVXBkYXRlVmF1bHRLZXlSZXF1ZXN0Ghkuc3luYy5VcGRhdGVWYXVsdEtleVJlcGx5EmkKGUVuYWJsZVZhdWx0UGF0aEVuY3J5cHRpb24SJi5zeW5jLkVuYWJsZVZhdWx0UGF0aEVuY3J5cHRpb25SZXF1ZXN0GiQuc3luYy5FbmFibGVWYXVsdFBhdGhFbmNyeXB0aW9uUmVwbHkSQgoMR2V0VmF1bHRIZWFkEhkuc3luYy5HZXRWYXVsdEhlYWRSZXF1ZXN0Ghcuc3luYy5HZXRWYXVsdEhlYWRSZXBseRI/CgtHZXRNYW5pZmVzdBIYLnN5bmMuR2V0TWFuaWZlc3RSZXF1ZXN0GhYuc3luYy5HZXRNYW5pZmVzdFJlcGx5EjYKCEhhc0Jsb2JzEhUuc3luYy5IYXNCbG9ic1JlcXVlc3QaEy5zeW5jLkhhc0Jsb2JzUmVwbHkSMwoHUHV0QmxvYhIULnN5bmMuUHV0QmxvYlJlcXVlc3QaEi5zeW5jLlB1dEJsb2JSZXBseRIzCgdHZXRCbG9iEhQuc3luYy5HZXRCbG9iUmVxdWVzdBoSLnN5bmMuR2V0QmxvYlJlcGx5EjwKCkdldEJsb2JVUkwSFy5zeW5jLkdldEJsb2JVUkxSZXF1ZXN0GhUuc3luYy5HZXRCbG9iVVJMUmVwbHkSUQoRUHJlcGFyZUJsb2JVcGxvYWQSHi5zeW5jLlByZXBhcmVCbG9iVXBsb2FkUmVxdWVzdBocLnN5bmMuUHJlcGFyZUJsb2JVcGxvYWRSZXBseRJICg5Db21taXRTbmFwc2hvdBIbLnN5bmMuQ29tbWl0U25hcHNob3RSZXF1ZXN0Ghkuc3luYy5Db21taXRTbmFwc2hvdFJlcGx5Ek4KEExpc3RGaWxlVmVyc2lvbnMSHS5zeW5jLkxpc3RGaWxlVmVyc2lvbnNSZXF1ZXN0Ghsuc3luYy5MaXN0RmlsZVZlcnNpb25zUmVwbHkSTgoQTGlzdERlbGV0ZWRGaWxlcxIdLnN5bmMuTGlzdERlbGV0ZWRGaWxlc1JlcXVlc3QaGy5zeW5jLkxpc3REZWxldGVkRmlsZXNSZXBseUIcWhpwaWNrcGVuL3BrZy9nZW4vcHJvdG8vc3luY2IGcHJvdG8z");
+  fileDesc("ChNzeW5jL3N5bmMuZXh0LnByb3RvEgRzeW5jIoEBCg5WYXVsdEtleVBhcmFtcxIPCgd2ZXJzaW9uGAEgASgFEgsKA2tkZhgCIAEoBRIQCghrZGZfc2FsdBgDIAEoCRIWCg5rZGZfaXRlcmF0aW9ucxgEIAEoBRISCgp3cmFwX25vbmNlGAUgASgJEhMKC3dyYXBwZWRfa2V5GAYgASgJIuIBCglWYXVsdEluZm8SEAoIdmF1bHRfaWQYASABKAMSDAoEbmFtZRgCIAEoCRIQCghyZXZpc2lvbhgDIAEoAxIRCglyb290X2hhc2gYBCABKAkSEQoJZW5jcnlwdGVkGAUgASgIEhMKC2tleV92ZXJzaW9uGAYgASgDEigKCmtleV9wYXJhbXMYByABKAsyFC5zeW5jLlZhdWx0S2V5UGFyYW1zEh8KF3BhdGhfZW5jcnlwdGlvbl92ZXJzaW9uGAggASgFEh0KFXJlcXVpcmVkX2UyZWVfdmVyc2lvbhgJIAEoBSITChFMaXN0VmF1bHRzUmVxdWVzdCJPCg9MaXN0VmF1bHRzUmVwbHkSHwoGdmF1bHRzGAEgAygLMg8uc3luYy5WYXVsdEluZm8SGwoTc2VydmVyX2UyZWVfdmVyc2lvbhgCIAEoBSJkChJDcmVhdGVWYXVsdFJlcXVlc3QSDAoEbmFtZRgBIAEoCRIoCgprZXlfcGFyYW1zGAIgASgLMhQuc3luYy5WYXVsdEtleVBhcmFtcxIWCg5wYXRoX2VuY3J5cHRlZBgDIAEoCCIyChBDcmVhdGVWYXVsdFJlcGx5Eh4KBXZhdWx0GAEgASgLMg8uc3luYy5WYXVsdEluZm8iOAoSVXBkYXRlVmF1bHRSZXF1ZXN0EhAKCHZhdWx0X2lkGAEgASgDEhAKCG5ld19uYW1lGAIgASgJIjIKEFVwZGF0ZVZhdWx0UmVwbHkSHgoFdmF1bHQYASABKAsyDy5zeW5jLlZhdWx0SW5mbyImChJEZWxldGVWYXVsdFJlcXVlc3QSEAoIdmF1bHRfaWQYASABKAMiMgoQRGVsZXRlVmF1bHRSZXBseRIeCgV2YXVsdBgBIAEoCzIPLnN5bmMuVmF1bHRJbmZvIloKHEVuYWJsZVZhdWx0RW5jcnlwdGlvblJlcXVlc3QSEAoIdmF1bHRfaWQYASABKAMSKAoKa2V5X3BhcmFtcxgCIAEoCzIULnN5bmMuVmF1bHRLZXlQYXJhbXMiPAoaRW5hYmxlVmF1bHRFbmNyeXB0aW9uUmVwbHkSHgoFdmF1bHQYASABKAsyDy5zeW5jLlZhdWx0SW5mbyJTChVVcGRhdGVWYXVsdEtleVJlcXVlc3QSEAoIdmF1bHRfaWQYASABKAMSKAoKa2V5X3BhcmFtcxgCIAEoCzIULnN5bmMuVmF1bHRLZXlQYXJhbXMiNQoTVXBkYXRlVmF1bHRLZXlSZXBseRIeCgV2YXVsdBgBIAEoCzIPLnN5bmMuVmF1bHRJbmZvIlIKCVBhdGhSZWtleRIPCgdmaWxlX2lkGAEgASgJEhAKCG9sZF9wYXRoGAIgASgJEhAKCG5ld19wYXRoGAMgASgJEhAKCGVuY19wYXRoGAQgASgJIqYBCiBFbmFibGVWYXVsdFBhdGhFbmNyeXB0aW9uUmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoAxIZChFleHBlY3RlZF9yZXZpc2lvbhgCIAEoAxIaChJleHBlY3RlZF9yb290X2hhc2gYAyABKAkSGAoQdGFyZ2V0X3Jvb3RfaGFzaBgEIAEoCRIfCgZyZWtleXMYBSADKAsyDy5zeW5jLlBhdGhSZWtleSJACh5FbmFibGVWYXVsdFBhdGhFbmNyeXB0aW9uUmVwbHkSHgoFdmF1bHQYASABKAsyDy5zeW5jLlZhdWx0SW5mbyJYChNHZXRWYXVsdEhlYWRSZXF1ZXN0EhAKCHZhdWx0X2lkGAEgASgDEhYKDmtub3duX3JldmlzaW9uGAIgASgDEhcKD2tub3duX3Jvb3RfaGFzaBgDIAEoCSKLAgoRR2V0VmF1bHRIZWFkUmVwbHkSEAoIdmF1bHRfaWQYASABKAMSEAoIcmV2aXNpb24YAiABKAMSEQoJcm9vdF9oYXNoGAMgASgJEhEKCXVuY2hhbmdlZBgEIAEoCBIYChBzeW5jX2ludGVydmFsX21zGAUgASgDEhkKEWxvY2FsX2RlYm91bmNlX21zGAYgASgDEhsKE21heF9maWxlX3NpemVfYnl0ZXMYByABKAMSEQoJZW5jcnlwdGVkGAggASgIEhMKC2tleV92ZXJzaW9uGAkgASgDEh8KF3BhdGhfZW5jcnlwdGlvbl92ZXJzaW9uGAsgASgFSgQIChALUgtkaXJlY3RfYmxvYiJdChJHZXRNYW5pZmVzdFJlcXVlc3QSEAoIdmF1bHRfaWQYASABKAMSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKAMSGgoSZXhwZWN0ZWRfcm9vdF9oYXNoGAMgASgJIk4KEEdldE1hbmlmZXN0UmVwbHkSEAoIcmV2aXNpb24YASABKAMSEQoJcm9vdF9oYXNoGAIgASgJEhUKDW1hbmlmZXN0X2pzb24YAyABKAwiMwoPSGFzQmxvYnNSZXF1ZXN0EhAKCHZhdWx0X2lkGAEgASgDEg4KBmhhc2hlcxgCIAMoCSIhCg1IYXNCbG9ic1JlcGx5EhAKCGV4aXN0aW5nGAEgAygJIk8KDlB1dEJsb2JSZXF1ZXN0EhAKCHZhdWx0X2lkGAEgASgDEgwKBGhhc2gYAiABKAkSDAoEc2l6ZRgDIAEoAxIPCgdjb250ZW50GAQgASgMIiAKDFB1dEJsb2JSZXBseRIQCghleGlzdGluZxgBIAEoCCKAAQoOR2V0QmxvYlJlcXVlc3QSEAoIdmF1bHRfaWQYASABKAMSDAoEaGFzaBgCIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgDIAEoAxIaChJleHBlY3RlZF9yb290X2hhc2gYBCABKAkSFwoPaGlzdG9yeV9maWxlX2lkGAUgASgJIi0KDEdldEJsb2JSZXBseRIMCgRzaXplGAEgASgDEg8KB2NvbnRlbnQYAiABKAwigwEKEUdldEJsb2JVUkxSZXF1ZXN0EhAKCHZhdWx0X2lkGAEgASgDEgwKBGhhc2gYAiABKAkSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAyABKAMSGgoSZXhwZWN0ZWRfcm9vdF9oYXNoGAQgASgJEhcKD2hpc3RvcnlfZmlsZV9pZBgFIAEoCSJACg9HZXRCbG9iVVJMUmVwbHkSCwoDdXJsGAEgASgJEhIKCmV4cGlyZXNfYXQYAiABKAMSDAoEc2l6ZRgDIAEoAyJIChhQcmVwYXJlQmxvYlVwbG9hZFJlcXVlc3QSEAoIdmF1bHRfaWQYASABKAMSDAoEaGFzaBgCIAEoCRIMCgRzaXplGAMgASgDIksKFlByZXBhcmVCbG9iVXBsb2FkUmVwbHkSEAoIZXhpc3RpbmcYASABKAgSCwoDdXJsGAIgASgJEhIKCmV4cGlyZXNfYXQYAyABKAMiWgoITXV0YXRpb24SIAoDcHV0GAEgASgLMhEuc3luYy5QdXRNdXRhdGlvbkgAEiYKBmRlbGV0ZRgCIAEoCzIULnN5bmMuRGVsZXRlTXV0YXRpb25IAEIECgJvcCKBAQoLUHV0TXV0YXRpb24SDAoEcGF0aBgBIAEoCRIUCgxjb250ZW50X2hhc2gYAiABKAkSDAoEc2l6ZRgDIAEoAxIPCgdmaWxlX2lkGAQgASgJEh0KBGtpbmQYBSABKA4yDy5zeW5jLkVudHJ5S2luZBIQCghlbmNfcGF0aBgGIAEoCSIwCg5EZWxldGVNdXRhdGlvbhIMCgRwYXRoGAEgASgJEhAKCGVuY19wYXRoGAIgASgJIusBChVDb21taXRTbmFwc2hvdFJlcXVlc3QSEAoIdmF1bHRfaWQYASABKAMSGQoRZXhwZWN0ZWRfcmV2aXNpb24YAiABKAMSGgoSZXhwZWN0ZWRfcm9vdF9oYXNoGAMgASgJEhgKEHRhcmdldF9yb290X2hhc2gYBCABKAkSIQoJbXV0YXRpb25zGAUgAygLMg4uc3luYy5NdXRhdGlvbhIPCgdtZXNzYWdlGAYgASgJEiAKBnNvdXJjZRgHIAEoDjIQLnN5bmMuU3luY1NvdXJjZRIZChFtZXNzYWdlX2VuY3J5cHRlZBgIIAEoCCJLChNDb21taXRTbmFwc2hvdFJlcGx5EhAKCHJldmlzaW9uGAEgASgDEhEKCXJvb3RfaGFzaBgCIAEoCRIPCgdjaGFuZ2VkGAMgASgIImMKF0xpc3RGaWxlVmVyc2lvbnNSZXF1ZXN0EhAKCHZhdWx0X2lkGAEgASgDEg8KB2ZpbGVfaWQYAiABKAkSEQoJcGFnZV9zaXplGAMgASgDEhIKCnBhZ2VfdG9rZW4YBCABKAkimQIKD0ZpbGVWZXJzaW9uSW5mbxIPCgdmaWxlX2lkGAEgASgJEgwKBHBhdGgYAiABKAkSEAoIcmV2aXNpb24YAyABKAMSJQoFc3RhdGUYBCABKA4yFi5zeW5jLkZpbGVWZXJzaW9uU3RhdGUSFAoMY29udGVudF9oYXNoGAUgASgJEgwKBHNpemUYBiABKAMSEgoKY3JlYXRlZF9hdBgHIAEoAxIQCghlbmNfcGF0aBgIIAEoCRIWCg5wYXRoX2VuY3J5cHRlZBgJIAEoCBIgCgZzb3VyY2UYCiABKA4yEC5zeW5jLlN5bmNTb3VyY2USDwoHbWVzc2FnZRgLIAEoCRIZChFtZXNzYWdlX2VuY3J5cHRlZBgMIAEoCCJrChVMaXN0RmlsZVZlcnNpb25zUmVwbHkSJwoIdmVyc2lvbnMYASADKAsyFS5zeW5jLkZpbGVWZXJzaW9uSW5mbxIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSEAoIaGFzX21vcmUYAyABKAgiigEKC0RlbGV0ZWRGaWxlEg8KB2ZpbGVfaWQYASABKAkSDAoEcGF0aBgCIAEoCRIQCghyZXZpc2lvbhgDIAEoAxIMCgRzaXplGAQgASgDEhIKCmRlbGV0ZWRfYXQYBSABKAMSEAoIZW5jX3BhdGgYBiABKAkSFgoOcGF0aF9lbmNyeXB0ZWQYByABKAgiUgoXTGlzdERlbGV0ZWRGaWxlc1JlcXVlc3QSEAoIdmF1bHRfaWQYASABKAMSEQoJcGFnZV9zaXplGAIgASgDEhIKCnBhZ2VfdG9rZW4YAyABKAkiZAoVTGlzdERlbGV0ZWRGaWxlc1JlcGx5EiAKBWZpbGVzGAEgAygLMhEuc3luYy5EZWxldGVkRmlsZRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSEAoIaGFzX21vcmUYAyABKAgipwEKEVN5bmNIaXN0b3J5UmVjb3JkEgoKAmlkGAEgASgDEhAKCHJldmlzaW9uGAIgASgDEiAKBnNvdXJjZRgDIAEoDjIQLnN5bmMuU3luY1NvdXJjZRIPCgdtZXNzYWdlGAQgASgJEhkKEW1lc3NhZ2VfZW5jcnlwdGVkGAUgASgIEhIKCmNyZWF0ZWRfYXQYBiABKAMSEgoKZmlsZV9jb3VudBgHIAEoBSJRChZMaXN0U3luY0hpc3RvcnlSZXF1ZXN0EhAKCHZhdWx0X2lkGAEgASgDEhEKCXBhZ2Vfc2l6ZRgCIAEoAxISCgpwYWdlX3Rva2VuGAMgASgJImsKFExpc3RTeW5jSGlzdG9yeVJlcGx5EigKB3JlY29yZHMYASADKAsyFy5zeW5jLlN5bmNIaXN0b3J5UmVjb3JkEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRIQCghoYXNfbW9yZRgDIAEoCCLAAQoKU3luY0NoYW5nZRIPCgdmaWxlX2lkGAEgASgJEgwKBHBhdGgYAiABKAkSEAoIZW5jX3BhdGgYAyABKAkSFgoOcGF0aF9lbmNyeXB0ZWQYBCABKAgSHQoEa2luZBgFIAEoDjIPLnN5bmMuRW50cnlLaW5kEiYKBmFjdGlvbhgGIAEoDjIWLnN5bmMuU3luY0NoYW5nZUFjdGlvbhIUCgxjb250ZW50X2hhc2gYByABKAkSDAoEc2l6ZRgIIAEoAyJiChZMaXN0U3luY0NoYW5nZXNSZXF1ZXN0EhAKCHZhdWx0X2lkGAEgASgDEg8KB3N5bmNfaWQYAiABKAMSEQoJcGFnZV9zaXplGAMgASgDEhIKCnBhZ2VfdG9rZW4YBCABKAkiZAoUTGlzdFN5bmNDaGFuZ2VzUmVwbHkSIQoHY2hhbmdlcxgBIAMoCzIQLnN5bmMuU3luY0NoYW5nZRIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSEAoIaGFzX21vcmUYAyABKAgqUAoJRW50cnlLaW5kEhoKFkVOVFJZX0tJTkRfVU5TUEVDSUZJRUQQABITCg9FTlRSWV9LSU5EX0ZJTEUQARISCg5FTlRSWV9LSU5EX0RJUhACKlcKClN5bmNTb3VyY2USGwoXU1lOQ19TT1VSQ0VfVU5TUEVDSUZJRUQQABIUChBTWU5DX1NPVVJDRV9BVVRPEAESFgoSU1lOQ19TT1VSQ0VfTUFOVUFMEAIqaQoQRmlsZVZlcnNpb25TdGF0ZRIiCh5GSUxFX1ZFUlNJT05fU1RBVEVfVU5TUEVDSUZJRUQQABIXChNGSUxFX1ZFUlNJT05fQUNUSVZFEAESGAoURklMRV9WRVJTSU9OX0RFTEVURUQQAiqQAQoQU3luY0NoYW5nZUFjdGlvbhIiCh5TWU5DX0NIQU5HRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIaChZTWU5DX0NIQU5HRV9BQ1RJT05fQUREEAESHQoZU1lOQ19DSEFOR0VfQUNUSU9OX01PRElGWRACEh0KGVNZTkNfQ0hBTkdFX0FDVElPTl9ERUxFVEUQAzLeCgoLU3luY1NlcnZpY2USPAoKTGlzdFZhdWx0cxIXLnN5bmMuTGlzdFZhdWx0c1JlcXVlc3QaFS5zeW5jLkxpc3RWYXVsdHNSZXBseRI/CgtDcmVhdGVWYXVsdBIYLnN5bmMuQ3JlYXRlVmF1bHRSZXF1ZXN0GhYuc3luYy5DcmVhdGVWYXVsdFJlcGx5Ej8KC1VwZGF0ZVZhdWx0Ehguc3luYy5VcGRhdGVWYXVsdFJlcXVlc3QaFi5zeW5jLlVwZGF0ZVZhdWx0UmVwbHkSPwoLRGVsZXRlVmF1bHQSGC5zeW5jLkRlbGV0ZVZhdWx0UmVxdWVzdBoWLnN5bmMuRGVsZXRlVmF1bHRSZXBseRJdChVFbmFibGVWYXVsdEVuY3J5cHRpb24SIi5zeW5jLkVuYWJsZVZhdWx0RW5jcnlwdGlvblJlcXVlc3QaIC5zeW5jLkVuYWJsZVZhdWx0RW5jcnlwdGlvblJlcGx5EkgKDlVwZGF0ZVZhdWx0S2V5Ehsuc3luYy5VcGRhdGVWYXVsdEtleVJlcXVlc3QaGS5zeW5jLlVwZGF0ZVZhdWx0S2V5UmVwbHkSaQoZRW5hYmxlVmF1bHRQYXRoRW5jcnlwdGlvbhImLnN5bmMuRW5hYmxlVmF1bHRQYXRoRW5jcnlwdGlvblJlcXVlc3QaJC5zeW5jLkVuYWJsZVZhdWx0UGF0aEVuY3J5cHRpb25SZXBseRJCCgxHZXRWYXVsdEhlYWQSGS5zeW5jLkdldFZhdWx0SGVhZFJlcXVlc3QaFy5zeW5jLkdldFZhdWx0SGVhZFJlcGx5Ej8KC0dldE1hbmlmZXN0Ehguc3luYy5HZXRNYW5pZmVzdFJlcXVlc3QaFi5zeW5jLkdldE1hbmlmZXN0UmVwbHkSNgoISGFzQmxvYnMSFS5zeW5jLkhhc0Jsb2JzUmVxdWVzdBoTLnN5bmMuSGFzQmxvYnNSZXBseRIzCgdQdXRCbG9iEhQuc3luYy5QdXRCbG9iUmVxdWVzdBoSLnN5bmMuUHV0QmxvYlJlcGx5EjMKB0dldEJsb2ISFC5zeW5jLkdldEJsb2JSZXF1ZXN0GhIuc3luYy5HZXRCbG9iUmVwbHkSPAoKR2V0QmxvYlVSTBIXLnN5bmMuR2V0QmxvYlVSTFJlcXVlc3QaFS5zeW5jLkdldEJsb2JVUkxSZXBseRJRChFQcmVwYXJlQmxvYlVwbG9hZBIeLnN5bmMuUHJlcGFyZUJsb2JVcGxvYWRSZXF1ZXN0Ghwuc3luYy5QcmVwYXJlQmxvYlVwbG9hZFJlcGx5EkgKDkNvbW1pdFNuYXBzaG90Ehsuc3luYy5Db21taXRTbmFwc2hvdFJlcXVlc3QaGS5zeW5jLkNvbW1pdFNuYXBzaG90UmVwbHkSTgoQTGlzdEZpbGVWZXJzaW9ucxIdLnN5bmMuTGlzdEZpbGVWZXJzaW9uc1JlcXVlc3QaGy5zeW5jLkxpc3RGaWxlVmVyc2lvbnNSZXBseRJOChBMaXN0RGVsZXRlZEZpbGVzEh0uc3luYy5MaXN0RGVsZXRlZEZpbGVzUmVxdWVzdBobLnN5bmMuTGlzdERlbGV0ZWRGaWxlc1JlcGx5EksKD0xpc3RTeW5jSGlzdG9yeRIcLnN5bmMuTGlzdFN5bmNIaXN0b3J5UmVxdWVzdBoaLnN5bmMuTGlzdFN5bmNIaXN0b3J5UmVwbHkSSwoPTGlzdFN5bmNDaGFuZ2VzEhwuc3luYy5MaXN0U3luY0NoYW5nZXNSZXF1ZXN0Ghouc3luYy5MaXN0U3luY0NoYW5nZXNSZXBseUIcWhpwaWNrcGVuL3BrZy9nZW4vcHJvdG8vc3luY2IGcHJvdG8z");
 
 /**
  * VaultKeyParams 仓库内容密钥的包装参数。内容密钥由客户端随机生成并加密后随仓库保存，
@@ -1114,6 +1114,27 @@ export type CommitSnapshotRequest = Message<"sync.CommitSnapshotRequest"> & {
    * @generated from field: repeated sync.Mutation mutations = 5;
    */
   mutations: Mutation[];
+
+  /**
+   * 提交信息，可为空；加密仓库为 base64 密文，明文不超过 200 字符
+   *
+   * @generated from field: string message = 6;
+   */
+  message: string;
+
+  /**
+   * 提交来源；0/缺省按自动同步记录
+   *
+   * @generated from field: sync.SyncSource source = 7;
+   */
+  source: SyncSource;
+
+  /**
+   * true = message 是密文（端到端加密仓库）
+   *
+   * @generated from field: bool message_encrypted = 8;
+   */
+  messageEncrypted: boolean;
 };
 
 /**
@@ -1252,6 +1273,27 @@ export type FileVersionInfo = Message<"sync.FileVersionInfo"> & {
    * @generated from field: bool path_encrypted = 9;
    */
   pathEncrypted: boolean;
+
+  /**
+   * 产生该版本的同步来源；无记录（功能上线前的历史数据）为 UNSPECIFIED
+   *
+   * @generated from field: sync.SyncSource source = 10;
+   */
+  source: SyncSource;
+
+  /**
+   * 该次同步的提交信息，可为空；加密仓库为密文
+   *
+   * @generated from field: string message = 11;
+   */
+  message: string;
+
+  /**
+   * true = message 是密文
+   *
+   * @generated from field: bool message_encrypted = 12;
+   */
+  messageEncrypted: boolean;
 };
 
 /**
@@ -1415,6 +1457,258 @@ export const ListDeletedFilesReplySchema: GenMessage<ListDeletedFilesReply> = /*
   messageDesc(file_sync_sync_ext, 41);
 
 /**
+ * SyncHistoryRecord 一次同步提交的记录（每次成功改变 Manifest 的记录恰好一条）
+ *
+ * @generated from message sync.SyncHistoryRecord
+ */
+export type SyncHistoryRecord = Message<"sync.SyncHistoryRecord"> & {
+  /**
+   * @generated from field: int64 id = 1;
+   */
+  id: bigint;
+
+  /**
+   * 该次提交产生的 revision
+   *
+   * @generated from field: int64 revision = 2;
+   */
+  revision: bigint;
+
+  /**
+   * @generated from field: sync.SyncSource source = 3;
+   */
+  source: SyncSource;
+
+  /**
+   * 提交信息，可为空；加密仓库为密文
+   *
+   * @generated from field: string message = 4;
+   */
+  message: string;
+
+  /**
+   * true = message 是密文
+   *
+   * @generated from field: bool message_encrypted = 5;
+   */
+  messageEncrypted: boolean;
+
+  /**
+   * 毫秒时间戳
+   *
+   * @generated from field: int64 created_at = 6;
+   */
+  createdAt: bigint;
+
+  /**
+   * 变更文件数（kind=file，按 file_id 去重；rename 只算 1）
+   *
+   * @generated from field: int32 file_count = 7;
+   */
+  fileCount: number;
+};
+
+/**
+ * Describes the message sync.SyncHistoryRecord.
+ * Use `create(SyncHistoryRecordSchema)` to create a new message.
+ */
+export const SyncHistoryRecordSchema: GenMessage<SyncHistoryRecord> = /*@__PURE__*/
+  messageDesc(file_sync_sync_ext, 42);
+
+/**
+ * @generated from message sync.ListSyncHistoryRequest
+ */
+export type ListSyncHistoryRequest = Message<"sync.ListSyncHistoryRequest"> & {
+  /**
+   * @generated from field: int64 vault_id = 1;
+   */
+  vaultId: bigint;
+
+  /**
+   * 默认 50，上限 200
+   *
+   * @generated from field: int64 page_size = 2;
+   */
+  pageSize: bigint;
+
+  /**
+   * 上一页返回的 next_page_token（空 = 首页）
+   *
+   * @generated from field: string page_token = 3;
+   */
+  pageToken: string;
+};
+
+/**
+ * Describes the message sync.ListSyncHistoryRequest.
+ * Use `create(ListSyncHistoryRequestSchema)` to create a new message.
+ */
+export const ListSyncHistoryRequestSchema: GenMessage<ListSyncHistoryRequest> = /*@__PURE__*/
+  messageDesc(file_sync_sync_ext, 43);
+
+/**
+ * @generated from message sync.ListSyncHistoryReply
+ */
+export type ListSyncHistoryReply = Message<"sync.ListSyncHistoryReply"> & {
+  /**
+   * created_at 倒序
+   *
+   * @generated from field: repeated sync.SyncHistoryRecord records = 1;
+   */
+  records: SyncHistoryRecord[];
+
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+
+  /**
+   * @generated from field: bool has_more = 3;
+   */
+  hasMore: boolean;
+};
+
+/**
+ * Describes the message sync.ListSyncHistoryReply.
+ * Use `create(ListSyncHistoryReplySchema)` to create a new message.
+ */
+export const ListSyncHistoryReplySchema: GenMessage<ListSyncHistoryReply> = /*@__PURE__*/
+  messageDesc(file_sync_sync_ext, 44);
+
+/**
+ * SyncChange 一次同步中的单个变更条目
+ *
+ * @generated from message sync.SyncChange
+ */
+export type SyncChange = Message<"sync.SyncChange"> & {
+  /**
+   * 稳定身份；目录或旧数据可能为空
+   *
+   * @generated from field: string file_id = 1;
+   */
+  fileId: string;
+
+  /**
+   * 变更时路径；路径加密仓库为 token
+   *
+   * @generated from field: string path = 2;
+   */
+  path: string;
+
+  /**
+   * 明文路径密文；path_encrypted=true 时有效
+   *
+   * @generated from field: string enc_path = 3;
+   */
+  encPath: string;
+
+  /**
+   * true = path 是 token，须用 enc_path 解密
+   *
+   * @generated from field: bool path_encrypted = 4;
+   */
+  pathEncrypted: boolean;
+
+  /**
+   * @generated from field: sync.EntryKind kind = 5;
+   */
+  kind: EntryKind;
+
+  /**
+   * @generated from field: sync.SyncChangeAction action = 6;
+   */
+  action: SyncChangeAction;
+
+  /**
+   * add/modify=新内容哈希；delete=删除前内容哈希；目录为空
+   *
+   * @generated from field: string content_hash = 7;
+   */
+  contentHash: string;
+
+  /**
+   * add/modify=新大小；delete=删除前大小；目录为 0
+   *
+   * @generated from field: int64 size = 8;
+   */
+  size: bigint;
+};
+
+/**
+ * Describes the message sync.SyncChange.
+ * Use `create(SyncChangeSchema)` to create a new message.
+ */
+export const SyncChangeSchema: GenMessage<SyncChange> = /*@__PURE__*/
+  messageDesc(file_sync_sync_ext, 45);
+
+/**
+ * @generated from message sync.ListSyncChangesRequest
+ */
+export type ListSyncChangesRequest = Message<"sync.ListSyncChangesRequest"> & {
+  /**
+   * @generated from field: int64 vault_id = 1;
+   */
+  vaultId: bigint;
+
+  /**
+   * SyncHistoryRecord.id
+   *
+   * @generated from field: int64 sync_id = 2;
+   */
+  syncId: bigint;
+
+  /**
+   * 默认 500，上限 1000
+   *
+   * @generated from field: int64 page_size = 3;
+   */
+  pageSize: bigint;
+
+  /**
+   * 上一页返回的 next_page_token（空 = 首页）
+   *
+   * @generated from field: string page_token = 4;
+   */
+  pageToken: string;
+};
+
+/**
+ * Describes the message sync.ListSyncChangesRequest.
+ * Use `create(ListSyncChangesRequestSchema)` to create a new message.
+ */
+export const ListSyncChangesRequestSchema: GenMessage<ListSyncChangesRequest> = /*@__PURE__*/
+  messageDesc(file_sync_sync_ext, 46);
+
+/**
+ * @generated from message sync.ListSyncChangesReply
+ */
+export type ListSyncChangesReply = Message<"sync.ListSyncChangesReply"> & {
+  /**
+   * created_at 倒序
+   *
+   * @generated from field: repeated sync.SyncChange changes = 1;
+   */
+  changes: SyncChange[];
+
+  /**
+   * @generated from field: string next_page_token = 2;
+   */
+  nextPageToken: string;
+
+  /**
+   * @generated from field: bool has_more = 3;
+   */
+  hasMore: boolean;
+};
+
+/**
+ * Describes the message sync.ListSyncChangesReply.
+ * Use `create(ListSyncChangesReplySchema)` to create a new message.
+ */
+export const ListSyncChangesReplySchema: GenMessage<ListSyncChangesReply> = /*@__PURE__*/
+  messageDesc(file_sync_sync_ext, 47);
+
+/**
  * EntryKind 条目类型（1=file 2=dir；0/缺省按 file，与 manifest JSON 的 kind 数字同值）
  *
  * @generated from enum sync.EntryKind
@@ -1441,6 +1735,38 @@ export enum EntryKind {
  */
 export const EntryKindSchema: GenEnum<EntryKind> = /*@__PURE__*/
   enumDesc(file_sync_sync_ext, 0);
+
+/**
+ * SyncSource 同步提交来源
+ *
+ * @generated from enum sync.SyncSource
+ */
+export enum SyncSource {
+  /**
+   * @generated from enum value: SYNC_SOURCE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * 后台自动同步
+   *
+   * @generated from enum value: SYNC_SOURCE_AUTO = 1;
+   */
+  AUTO = 1,
+
+  /**
+   * 用户点击同步按钮触发
+   *
+   * @generated from enum value: SYNC_SOURCE_MANUAL = 2;
+   */
+  MANUAL = 2,
+}
+
+/**
+ * Describes the enum sync.SyncSource.
+ */
+export const SyncSourceSchema: GenEnum<SyncSource> = /*@__PURE__*/
+  enumDesc(file_sync_sync_ext, 1);
 
 /**
  * FileVersionState 历史版本类型
@@ -1472,7 +1798,46 @@ export enum FileVersionState {
  * Describes the enum sync.FileVersionState.
  */
 export const FileVersionStateSchema: GenEnum<FileVersionState> = /*@__PURE__*/
-  enumDesc(file_sync_sync_ext, 1);
+  enumDesc(file_sync_sync_ext, 2);
+
+/**
+ * SyncChangeAction 变更类型
+ *
+ * @generated from enum sync.SyncChangeAction
+ */
+export enum SyncChangeAction {
+  /**
+   * @generated from enum value: SYNC_CHANGE_ACTION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * 新增
+   *
+   * @generated from enum value: SYNC_CHANGE_ACTION_ADD = 1;
+   */
+  ADD = 1,
+
+  /**
+   * 修改
+   *
+   * @generated from enum value: SYNC_CHANGE_ACTION_MODIFY = 2;
+   */
+  MODIFY = 2,
+
+  /**
+   * 删除
+   *
+   * @generated from enum value: SYNC_CHANGE_ACTION_DELETE = 3;
+   */
+  DELETE = 3,
+}
+
+/**
+ * Describes the enum sync.SyncChangeAction.
+ */
+export const SyncChangeActionSchema: GenEnum<SyncChangeAction> = /*@__PURE__*/
+  enumDesc(file_sync_sync_ext, 3);
 
 /**
  * SyncService 同步服务（Snapshot 同步，v2）。
@@ -1669,6 +2034,26 @@ export const SyncService: GenService<{
     methodKind: "unary";
     input: typeof ListDeletedFilesRequestSchema;
     output: typeof ListDeletedFilesReplySchema;
+  },
+  /**
+   * ListSyncHistory 查询同步历史（created_at 倒序 keyset 分页；仅保留期内）。
+   *
+   * @generated from rpc sync.SyncService.ListSyncHistory
+   */
+  listSyncHistory: {
+    methodKind: "unary";
+    input: typeof ListSyncHistoryRequestSchema;
+    output: typeof ListSyncHistoryReplySchema;
+  },
+  /**
+   * ListSyncChanges 查询某次同步的变更文件（created_at 倒序 keyset 分页；仅保留期内）。
+   *
+   * @generated from rpc sync.SyncService.ListSyncChanges
+   */
+  listSyncChanges: {
+    methodKind: "unary";
+    input: typeof ListSyncChangesRequestSchema;
+    output: typeof ListSyncChangesReplySchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_sync_sync_ext, 0);

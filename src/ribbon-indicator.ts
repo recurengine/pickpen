@@ -49,6 +49,8 @@ export interface RibbonLabelInput {
 	conflictCount: number;
 	lastSyncAt: number;
 	allSynced: boolean;
+	/** 自动同步开关（关闭时提示点击同步，且完成态不再显示「已全部同步」） */
+	autoSyncEnabled: boolean;
 }
 
 // ribbonLabel 悬停与无障碍文案（纯函数）。
@@ -70,7 +72,8 @@ export function ribbonLabel(input: RibbonLabelInput): string {
 	if (input.conflictCount > 0) parts.push(`${input.conflictCount} 个冲突副本待处理`);
 	if (input.blockedCount > 0) parts.push(`${input.blockedCount} 个文件未同步`);
 	if (input.pendingCount > 0) parts.push(`${input.pendingCount} 项本地改动待同步`);
-	if (input.stage === null && input.allSynced && parts.length === 0) parts.push("已全部同步");
+	if (input.stage === null && !input.autoSyncEnabled) parts.push("自动同步已关闭，点击同步");
+	if (input.stage === null && input.autoSyncEnabled && input.allSynced && parts.length === 0) parts.push("已全部同步");
 	if (input.lastSyncAt) {
 		parts.push(`最后同步 ${new Date(input.lastSyncAt).toLocaleTimeString("zh-CN", { hour12: false })}`);
 	}

@@ -9,8 +9,11 @@ import {
 	EntryKind,
 	MutationSchema,
 	PutMutationSchema,
+	SyncSource,
 	type DeletedFile,
 	type FileVersionInfo,
+	type SyncChange,
+	type SyncHistoryRecord,
 } from "../gen/proto/sync/sync.ext_pb";
 import { isSnapshotChanged, type RemoteClient } from "../remote-connect";
 import { httpGetBytes, httpPutBytes } from "./direct-transfer";
@@ -231,6 +234,34 @@ export class SnapshotRemote {
 		return { files: resp.files, nextPageToken: resp.nextPageToken, hasMore: resp.hasMore };
 	}
 
+	/** 查询同步历史（提交时间倒序 keyset 分页；供「同步历史」UI） */
+	async listSyncHistory(
+		pageSize = 50,
+		pageToken = "",
+	): Promise<{ records: SyncHistoryRecord[]; nextPageToken: string; hasMore: boolean }> {
+		const resp = await this.client.syncClient.listSyncHistory({
+			vaultId: this.vaultId,
+			pageSize: BigInt(pageSize),
+			pageToken,
+		});
+		return { records: resp.records, nextPageToken: resp.nextPageToken, hasMore: resp.hasMore };
+	}
+
+	/** 查询某次同步的变更明细（提交时间倒序 keyset 分页；供「同步历史」UI） */
+	async listSyncChanges(
+		syncId: bigint,
+		pageSize = 500,
+		pageToken = "",
+	): Promise<{ changes: SyncChange[]; nextPageToken: string; hasMore: boolean }> {
+		const resp = await this.client.syncClient.listSyncChanges({
+			vaultId: this.vaultId,
+			syncId,
+			pageSize: BigInt(pageSize),
+			pageToken,
+		});
+		return { changes: resp.changes, nextPageToken: resp.nextPageToken, hasMore: resp.hasMore };
+	}
+
 	/**
 	 * CAS 提交（spec §11.3）。12015 → 返回 null（调用方从新 Head 重试）；
 	 * 12016（file/dir 冲突）→ 抛出供 session 标记 blocked；12017 → 抛出（预上传遗漏，防御）；
@@ -242,6 +273,9 @@ export class SnapshotRemote {
 		targetRootHash: string;
 		puts: PutMutation[];
 		deletes: { path: string; enc_path: string }[];
+		message: string;
+		messageEncrypted: boolean;
+		source: SyncSource;
 	}): Promise<{ revision: bigint; rootHash: string; changed: boolean } | null> {
 		try {
 			const resp = await this.client.syncClient.commitSnapshot({
@@ -249,6 +283,9 @@ export class SnapshotRemote {
 				expectedRevision: args.expectedRevision,
 				expectedRootHash: args.expectedRootHash,
 				targetRootHash: args.targetRootHash,
+				message: args.message,
+				messageEncrypted: args.messageEncrypted,
+				source: args.source,
 				mutations: [
 					...args.puts.map((p) =>
 						create(MutationSchema, {

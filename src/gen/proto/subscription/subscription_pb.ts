@@ -281,7 +281,7 @@ export type Order = Message<"subscription.Order"> & {
   channel: Channel;
 
   /**
-   * 订单状态：pending、paid、expired 或 closed。
+   * 订单状态：pending、paid、expired、closed 或 refunded。
    *
    * @generated from field: string status = 8;
    */

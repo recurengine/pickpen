@@ -11,10 +11,12 @@ import { debugLog } from "../debug-log";
 import { isNetworkPhase } from "../error-report/classify";
 import { reportError } from "../error-report/reporter";
 import { normalize } from "../excludes";
+import { SyncSource } from "../gen/proto/sync/sync.ext_pb";
 import { errorCode, isFileIDMoved, isInvalidHash, isManifestMismatch, isStorageLimitExceeded, isUnauthenticated, isVaultNotFound } from "../remote-connect";
 import { PAUSED_UNSUPPORTED_ENV, PAUSED_VAULT_NOT_FOUND } from "../sync-state";
 import type { PluginSettings } from "../types";
 import { captureAllOpenViews, saveDirtyOpenViews, refreshOpenViews } from "../view-sync";
+import { encodeCommitMessage, normalizeCommitMessage } from "./commit-message";
 import { ProgressTracker, type ProgressCallback, type SyncPhase, type SyncProgress } from "./progress";
 import {
 	beginTransfer,
@@ -151,6 +153,8 @@ export interface SessionDeps {
 	notifyConfigReload?: () => void;
 	/** 暂停同步（宿主写 syncState.pausedReason；暂停后 Poller 自动停止） */
 	pauseSync?: (reason: string) => void;
+	/** 自动同步是否开启（缺省 true）；关闭后非手动/非 bypass 的 requestRun 不启动运行 */
+	isAutoSyncEnabled?: () => boolean;
 	/** 上传竞态暂缓后的自动重试延迟；仅测试注入，生产用默认值 */
 	uploadRaceDeferMs?: number;
 	onStatus?: (status: SyncStatus) => void;
@@ -232,6 +236,12 @@ export class ReconcileSession {
 	private storageLimitConfirmed = false;
 	/** 本轮是否由用户操作触发（决定能否弹出需要输入的提示） */
 	private interactiveRequested = false;
+	/** 本段运行是否由点击同步按钮发起（提交来源标为手动） */
+	private manualSegment = false;
+	/** 本段手动运行待消费的提交信息（成功产生 changed=true 提交后清空） */
+	private pendingManualMessage: string | null = null;
+	/** 最近一次手动运行是否真正产生了 changed=true 的提交（供调用方回执） */
+	private manualCommitted = false;
 	/** 手动同步等待者：整段同步空闲（含续跑）时统一 resolve，供调用方给用户回执 */
 	private idleWaiters: Array<() => void> = [];
 	private applier: Applier;
@@ -250,6 +260,8 @@ export class ReconcileSession {
 	 */
 	dispose(): void {
 		this.disposed = true;
+		this.manualSegment = false;
+		this.pendingManualMessage = null;
 		this.clearDeferralTimer();
 		this.clearApplyRetryTimer();
 		this.deferredRacePaths.clear();
@@ -258,17 +270,18 @@ export class ReconcileSession {
 
 	/** 唯一入口：dirty 提示 / 轮询发现 / 切前台 / 手动同步共用。
 	 * interactive = 由用户操作触发（手动同步、绑定仓库、启动）：允许弹出需要用户输入的提示
-	 * （如加密仓库的解锁窗）；后台轮询一律 false，避免打断编辑。 */
+	 * （如加密仓库的解锁窗）；后台轮询一律 false，避免打断编辑。
+	 * bypassAutoGate = 一致性收尾动作（如开启加密后必须重传）放行，不受自动同步开关限制。 */
 	requestRun(opts?: {
 		forceAudit?: boolean;
 		rehashAll?: boolean;
 		dirtyPaths?: ReadonlySet<string>;
 		interactive?: boolean;
+		bypassAutoGate?: boolean;
 	}): void {
 		if (this.disposed) return;
 		if (opts?.forceAudit) this.forceAudit = true;
 		if (opts?.rehashAll) this.rehashAll = true;
-		if (opts?.interactive) this.interactiveRequested = true;
 		if (opts?.dirtyPaths) {
 			for (const p of opts.dirtyPaths) {
 				if (isExternalPath(normalize(p))) continue; // 库外伪路径不进入同步
@@ -280,26 +293,47 @@ export class ReconcileSession {
 		}
 		if (this.running) {
 			this.rerunRequested = true;
+			if (opts?.interactive) this.interactiveRequested = true;
 			return;
 		}
+		// 自动同步关闭：只登记 dirty/forceAudit，不启动运行；留待手动轮次消费。
+		// 不在此设置 interactiveRequested，避免残留到之后的自动轮次误弹解锁窗。
+		if (!opts?.bypassAutoGate && !this.autoSyncEnabled()) return;
+		if (opts?.interactive) this.interactiveRequested = true;
 		void this.run();
+	}
+
+	/** 自动同步开关（测试未注入时默认开启） */
+	private autoSyncEnabled(): boolean {
+		return this.deps.isAutoSyncEnabled ? this.deps.isAutoSyncEnabled() : true;
 	}
 
 	/**
 	 * 用户主动同步（Ribbon / 「立即同步」命令）：返回「这一整段同步跑完」的 Promise，
 	 * 调用方据此给出结果回执；已有轮在跑时返回 null（本次并入下一轮，不新开 Session，
-	 * 与 requestRun 的合并语义一致）。
+	 * 与 requestRun 的合并语义一致）。message 只在本次新开的手动轮次中消费。
 	 */
-	requestManualRun(): Promise<void> | null {
+	requestManualRun(message = ""): Promise<void> | null {
 		if (this.disposed) return null;
+		// 手动续跑轮也必须保持 interactive：加密仓库的解锁窗依赖该标记
+		this.interactiveRequested = true;
 		if (this.running) {
 			this.rerunRequested = true;
 			return null;
 		}
-		this.interactiveRequested = true; // 加密仓库照常弹解锁窗
+		this.manualSegment = true;
+		this.pendingManualMessage = normalizeCommitMessage(message);
+		this.manualCommitted = false;
+		// 关闭自动同步时手动轮次强制完整审计，覆盖 Obsidian 关闭期间/后台未扫描的改动
+		if (!this.autoSyncEnabled()) this.forceAudit = true;
 		const idle = new Promise<void>((resolve) => this.idleWaiters.push(resolve));
 		void this.run();
 		return idle;
+	}
+
+	/** 最近一次手动同步是否真正产生了 changed=true 的提交（供回执判断信息是否保存） */
+	lastManualRunCommitted(): boolean {
+		return this.manualCommitted;
 	}
 
 	isRunning(): boolean {
@@ -361,6 +395,9 @@ export class ReconcileSession {
 		this.lastError = "";
 		this.lastSyncAt = 0; // 换绑后旧仓库的「最后同步」不再适用
 		this.storageLimitExceeded = false;
+		this.manualSegment = false;
+		this.pendingManualMessage = null;
+		this.manualCommitted = false;
 		this.deps.localBuilder.reset();
 		this.report();
 	}
@@ -595,6 +632,8 @@ export class ReconcileSession {
 		if (this.pausedForMigration) {
 			// 迁移独占：不开启新轮次；dirty 与 rerun 意图保留，恢复后由调用方触发完整审计
 			this.rerunRequested = true;
+			this.manualSegment = false;
+			this.pendingManualMessage = null;
 			const waiters = this.idleWaiters;
 			this.idleWaiters = [];
 			for (const resolve of waiters) resolve();
@@ -683,6 +722,9 @@ export class ReconcileSession {
 			} while (!this.disposed && !this.pausedForMigration && (this.rerunRequested || this.nextDirtyPaths.size > 0));
 		} finally {
 			this.running = false;
+			// 手动意图只覆盖本段运行；未消费的消息在此丢弃（成功提交时已在 runOnce 清空）
+			this.manualSegment = false;
+			this.pendingManualMessage = null;
 			this.clearProgress();
 			this.report();
 			// 整段同步（当前轮 + 已排队的续跑）结束：叫醒手动同步的等待者
@@ -1241,14 +1283,21 @@ export class ReconcileSession {
 		});
 
 		// 12. CAS 提交（§9.1 步骤 11 / §9.3）
+		const manual = this.manualSegment;
 		let commit: Awaited<ReturnType<SnapshotRemote["commitSnapshot"]>>;
 		try {
+			const encodedMessage = manual
+				? await encodeCommitMessage(this.pendingManualMessage ?? "")
+				: { message: "", encrypted: false };
 			commit = await remote.commitSnapshot({
 				expectedRevision: head.revision,
 				expectedRootHash: head.rootHash,
 				targetRootHash: planResult.target_root_hash,
 				puts: await encodePuts(planResult.puts, pathMode),
 				deletes: await encodeDeletes(planResult.deletes, pathMode),
+				message: encodedMessage.message,
+				messageEncrypted: encodedMessage.encrypted,
+				source: manual ? SyncSource.MANUAL : SyncSource.AUTO,
 			});
 		} catch (err) {
 			if (isManifestMismatch(err) && !forceManifest) {
@@ -1282,9 +1331,15 @@ export class ReconcileSession {
 		if (commit === null) {
 			// SNAPSHOT_CHANGED：不应用临时文件、不写 Base、保留已上传 Blob，
 			// 随机退避后从新 Head 重新对账（§9.3）
+			if (manual) this.rerunRequested = true; // 手动模式 Poller 已停，必须自行重试而不是静默结束
 			this.beginPhase("waiting");
 			await new Promise((r) => window.setTimeout(r, backoffMs(this.consecutiveFailures)));
 			return;
+		}
+		// 手动轮次真正产生了新提交：提交信息已消费，回执可告知已保存
+		if (manual && commit.changed) {
+			this.pendingManualMessage = null;
+			this.manualCommitted = true;
 		}
 		this.consecutiveFailures = 0;
 		this.fileIDMovedStreak = 0;
