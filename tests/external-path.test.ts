@@ -125,10 +125,19 @@ describe("isExternalCleanupCandidate / collectExternalCleanupPaths（窄口径�
 
 describe("restoreRejectReason", () => {
 	it("库外路径优先于平台非法判定", () => {
-		expect(restoreRejectReason("file:C:/Users/a.md", true)).toBe("external");
-		expect(restoreRejectReason('a"b.md', true)).toBe("platform");
-		expect(restoreRejectReason("normal.md", true)).toBeNull();
-		expect(restoreRejectReason('a"b.md', false)).toBeNull(); // 仅 Windows 检查平台字符
+		expect(restoreRejectReason("file:C:/Users/a.md", "windows")).toBe("external");
+		expect(restoreRejectReason('a"b.md', "windows")).toBe("platform");
+		expect(restoreRejectReason("normal.md", "windows")).toBeNull();
+		expect(restoreRejectReason('a"b.md', "posix")).toBeNull();
+	});
+
+	it("Android 用实测非法字符/长度规则", () => {
+		expect(restoreRejectReason("a?b.md", "android")).toBe("platform");
+		expect(restoreRejectReason("a:b.md", "android")).toBe("platform");
+		expect(restoreRejectReason('a"b.md', "android")).toBe("platform");
+		expect(restoreRejectReason("CON.md", "android")).toBeNull();
+		expect(restoreRejectReason("a.md.", "android")).toBeNull();
+		expect(restoreRejectReason("a.md ", "android")).toBeNull();
 	});
 });
 

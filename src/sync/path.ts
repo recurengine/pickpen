@@ -42,19 +42,26 @@ export function nfcPath(path: string): string | null {
  * 大小写冲突检测（spec §2.1/§16.5）：大小写不敏感平台上，NFC 后仅大小写不同的
  * 路径对（如 A.md 与 a.md）无法共存，必须报告冲突并阻塞相关文件同步。
  * 大小写敏感平台返回空数组。
+ * 同一路径重复出现在入参里不算冲突（调用方常把本地全量、L、R 合并后传入）。
  */
 export function detectCaseConflicts(paths: string[], caseInsensitive: boolean): string[] {
 	if (!caseInsensitive) return [];
-	const byLower = new Map<string, string[]>();
+	// key = NFC 后小写；组内按 NFC 后的精确路径去重（NFD/NFC 同一路径不算冲突），
+	// 返回原始拼写，便于调用方按磁盘/远端路径匹配。
+	const byLower = new Map<string, Map<string, string>>();
 	for (const p of paths) {
-		const key = p.toLowerCase();
-		const list = byLower.get(key);
-		if (list) list.push(p);
-		else byLower.set(key, [p]);
+		const nfc = p.normalize("NFC");
+		const key = nfc.toLowerCase();
+		let group = byLower.get(key);
+		if (!group) {
+			group = new Map();
+			byLower.set(key, group);
+		}
+		if (!group.has(nfc)) group.set(nfc, p);
 	}
 	const conflicts: string[] = [];
-	for (const list of byLower.values()) {
-		if (list.length > 1) conflicts.push(...list);
+	for (const group of byLower.values()) {
+		if (group.size > 1) conflicts.push(...group.values());
 	}
 	return conflicts;
 }
@@ -87,21 +94,37 @@ function isWindowsSegmentLandable(segment: string): boolean {
 	return !WINDOWS_RESERVED_NAMES.has(stem);
 }
 
-/**
- * 本地可落地性（Windows 文件名规则）：协议路径合法 ≠ 当前系统能原样创建同名文件。
- * 远端下发的路径在 Windows 上可能因非法字符/保留名/段长而永远写不进去
- * （Win32 返回 ERROR_INVALID_NAME，Node/libuv 映射为 ENOENT），必须在计划阶段阻塞，
- * 不能等到写盘时抛错——那会中止整轮同步并让 pending 无法应用。
- *
- * 协议口径（nfcPath）保持不变：`"` 等在 macOS/Android/Linux 上仍是合法文件名。
- * POSIX 不再做额外校验（协议已覆盖 `/`、NUL 等）。
- */
-export function isLocalPathLandable(path: string, isWindows: boolean): boolean {
-	if (!isWindows) return true;
-	for (const segment of path.split("/")) {
-		if (!isWindowsSegmentLandable(segment)) return false;
+/** 本地文件系统平台：决定「远端路径能否在本机原样落地」的规则集 */
+export type LocalPlatform = "windows" | "android" | "posix";
+
+/** Android 共享存储/Obsidian 移动端拒绝的 ASCII 字符（反斜杠协议层已禁，防御性一并判断） */
+const ANDROID_ILLEGAL_CHARS = /[<>:"|?*\\]/;
+
+/** 单个路径段能否在 Android 上原样创建（真机实测：255 字节边界、C0/DEL 控制字符、FAT 类禁用字符） */
+function isAndroidSegmentLandable(segment: string): boolean {
+	if (segment === "" || pathByteLen(segment) > 255) return false;
+	for (const ch of segment) {
+		const code = ch.charCodeAt(0);
+		if (code < 0x20 || code === 0x7f || ANDROID_ILLEGAL_CHARS.test(ch)) return false;
 	}
 	return true;
+}
+
+/**
+ * 本地可落地性：协议路径合法 ≠ 当前系统能原样创建同名文件。
+ * 远端下发的路径在 Windows 上可能因非法字符/保留名/段长而永远写不进去
+ * （Win32 返回 ERROR_INVALID_NAME，Node/libuv 映射为 ENOENT）；Android 共享存储/
+ * Obsidian 移动端会因文件名含 `: ? " * < > |` / 控制字符 / 单段超过 255 字节而
+ * 写盘抛 FILE_NOTCREATED。必须在计划阶段阻塞，不能等到写盘时抛错——那会中止整轮
+ * 同步并让 pending 无法应用。
+ *
+ * 协议口径（nfcPath）保持不变：这些字符在 macOS/Linux 上仍是合法文件名。
+ * POSIX 不再做额外校验（协议已覆盖 `/`、NUL 等）。
+ */
+export function isLocalPathLandable(path: string, platform: LocalPlatform): boolean {
+	if (platform === "posix") return true;
+	const check = platform === "windows" ? isWindowsSegmentLandable : isAndroidSegmentLandable;
+	return path.split("/").every(check);
 }
 
 // Obsidian 1.14.4+ 库外文件（TExternalFile）的逻辑路径 = "file:" + 真实文件系统绝对路径。
@@ -144,8 +167,8 @@ export function collectExternalCleanupPaths(paths: Iterable<string>): string[] {
 export type RestoreRejectReason = "external" | "platform";
 
 /** 历史/已删除文件恢复入口统一判定：库外路径优先（不展示成平台非法提示） */
-export function restoreRejectReason(path: string, isWindows: boolean): RestoreRejectReason | null {
+export function restoreRejectReason(path: string, platform: LocalPlatform): RestoreRejectReason | null {
 	if (isExternalPath(path)) return "external";
-	if (!isLocalPathLandable(path, isWindows)) return "platform";
+	if (!isLocalPathLandable(path, platform)) return "platform";
 	return null;
 }

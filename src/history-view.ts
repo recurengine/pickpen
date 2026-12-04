@@ -20,6 +20,7 @@ import { FileVersionState, SyncSource, type FileVersionInfo } from "./gen/proto/
 import { decodeCommitMessage } from "./sync/commit-message";
 import { decodeStoredPath } from "./sync/path-codec";
 import { isExternalPath, restoreRejectReason } from "./sync/path";
+import { currentLocalPlatform } from "./sync/local-platform";
 import { isBlobNotReferenced, isUnauthenticated } from "./remote-connect";
 import { normalize } from "./excludes";
 import { diffTexts, type DiffLine } from "./history-diff";
@@ -627,8 +628,8 @@ class HistoryModal extends Modal {
 
 	// restore 恢复：下载全量 → 写盘（自动建父目录，覆盖「曾删除重建」）→ 刷新打开视图 → 触发同步
 	private async restore(v: FileVersionInfo, cachedContent?: Uint8Array): Promise<void> {
-		// 库外伪路径优先拦截；其余远端历史路径可能含当前系统（Windows）不允许的字符
-		const reject = restoreRejectReason(this.currentPath, Platform.isWin);
+		// 库外伪路径优先拦截；其余远端历史路径可能含当前系统不允许的字符
+		const reject = restoreRejectReason(this.currentPath, currentLocalPlatform());
 		if (reject === "external") {
 			new Notice("库外文件不参与同步，不能恢复");
 			return;

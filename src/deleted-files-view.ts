@@ -14,6 +14,7 @@ import type PickpenPlugin from "./index";
 import { isUnauthenticated } from "./remote-connect";
 import { decodeStoredPath } from "./sync/path-codec";
 import { restoreRejectReason } from "./sync/path";
+import { currentLocalPlatform } from "./sync/local-platform";
 import { createSyncFilter } from "./sync/selective";
 import { writeLocalFile } from "./sync/vault-io";
 import { captureOpenViews, refreshOpenViews } from "./view-sync";
@@ -416,7 +417,7 @@ class DeletedFilesModal extends Modal {
 			new Notice("该记录的路径无法解密，不能恢复");
 			return;
 		}
-		const reject = restoreRejectReason(file.path, Platform.isWin);
+		const reject = restoreRejectReason(file.path, currentLocalPlatform());
 		if (reject === "external") {
 			new Notice("该记录是库外文件路径，不能恢复");
 			return;

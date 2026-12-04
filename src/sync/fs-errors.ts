@@ -31,6 +31,35 @@ export function isMissingPathError(err: unknown): boolean {
 
 const BUSY_ERRNOS = new Set(["EPERM", "EACCES", "EBUSY", "ETXTBSY"]);
 
+/** Capacitor/移动端写盘失败常只有纯错误码文案（如 FILE_NOTCREATED），没有 err.code */
+const WRITE_ERRNO_MESSAGES = new Set([
+	"FILE_NOTCREATED",
+	"ENAMETOOLONG",
+	"EISDIR",
+	"ENOTDIR",
+	"EINVAL",
+	"EROFS",
+	"ENOSPC",
+]);
+
+/**
+ * 写盘失败的错误码：优先取 err.code/errno；Capacitor 的 FILE_NOTCREATED 等只有 message，
+ * 只在 message 恰好是已知纯错误码时返回，避免把普通错误文案误当 errno。
+ * 仅用于诊断（上报 fs_errno / 本地日志），不参与 missing/busy 判定。
+ */
+export function writeErrnoOf(err: unknown): string {
+	const errno = fsErrnoOf(err);
+	if (errno !== "") return errno;
+	const message =
+		err instanceof Error
+			? err.message
+			: typeof (err as { message?: unknown } | null)?.message === "string"
+				? (err as { message: string }).message
+				: "";
+	const trimmed = message.trim();
+	return WRITE_ERRNO_MESSAGES.has(trimmed) ? trimmed : "";
+}
+
 /** 文件当前不可写/被占用（权限、只读属性、杀软或云同步锁）：可重试、可单文件隔离。 */
 export function isBusyPathError(err: unknown): boolean {
 	return BUSY_ERRNOS.has(fsErrnoOf(err));

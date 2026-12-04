@@ -5,6 +5,7 @@ import {
 	isMissingPathError,
 	LocalWriteBlockedError,
 	withPathContext,
+	writeErrnoOf,
 } from "../src/sync/fs-errors";
 
 describe("文件系统错误分类", () => {
@@ -34,6 +35,16 @@ describe("文件系统错误分类", () => {
 		expect(isBusyPathError(Object.assign(new Error("io"), { code: "EIO" }))).toBe(false);
 		expect(isBusyPathError(new Error("operation not permitted"))).toBe(false); // 不靠文案误判
 		expect(isBusyPathError(new Error("普通错误"))).toBe(false);
+	});
+
+	it("writeErrnoOf 识别 code 与 Capacitor 纯错误码文案", () => {
+		expect(writeErrnoOf(Object.assign(new Error("io"), { code: "EIO" }))).toBe("EIO");
+		expect(writeErrnoOf(new Error("FILE_NOTCREATED"))).toBe("FILE_NOTCREATED");
+		expect(writeErrnoOf(new Error("ENAMETOOLONG"))).toBe("ENAMETOOLONG");
+		expect(writeErrnoOf(new Error("普通错误"))).toBe("");
+		expect(writeErrnoOf(new Error("FILE_NOTCREATED: extra"))).toBe("");
+		// 只用于诊断，不改变 busy 语义
+		expect(isBusyPathError(new Error("FILE_NOTCREATED"))).toBe(false);
 	});
 
 	it("withPathContext 保留 name/code/cause", () => {

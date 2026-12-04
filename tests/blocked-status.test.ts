@@ -28,10 +28,15 @@ describe("未同步文件文案", () => {
 		expect(s.detail).toBe("未同步文件：附件/大图.png（超过单文件上限 5 MB）\n其他文件不受影响");
 	});
 
-	it("七种原因各有自己的说明", () => {
+	it("各原因各有自己的说明", () => {
 		expect(blockedReasonLabel("oversized", 30 * MB)).toBe("超过单文件上限 30 MB");
 		expect(blockedReasonLabel("read_failed", 30 * MB)).toBe("无法读取本地内容，下次同步会重试");
-		expect(blockedReasonLabel("case_conflict", 30 * MB)).toBe("与另一项名称仅大小写不同");
+		expect(blockedReasonLabel("case_conflict", 30 * MB)).toBe(
+			"与另一项名称仅大小写不同，请重命名其中一个后重试",
+		);
+		expect(blockedReasonLabel("file_dir_conflict", 30 * MB)).toBe(
+			"同一路径在另一设备是文件/文件夹，请重命名后重试",
+		);
 		expect(blockedReasonLabel("path_invalid_on_platform", 30 * MB)).toBe(
 			"文件名含当前系统不支持的字符，请在其他设备重命名后再同步",
 		);
@@ -59,7 +64,7 @@ describe("未同步文件文案", () => {
 		});
 		expect(s.headline).toBe("2 个文件暂未同步");
 		expect(s.detail).toBe(
-			"未同步文件：a.md（无法读取本地内容，下次同步会重试）、b.md（与另一项名称仅大小写不同）\n其他文件不受影响",
+			"未同步文件：a.md（无法读取本地内容，下次同步会重试）、b.md（与另一项名称仅大小写不同，请重命名其中一个后重试）\n其他文件不受影响",
 		);
 	});
 

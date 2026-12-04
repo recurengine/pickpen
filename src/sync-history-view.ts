@@ -31,6 +31,7 @@ import type PickpenPlugin from "./index";
 import { isBlobNotReferenced, isUnauthenticated } from "./remote-connect";
 import { decodeCommitMessage } from "./sync/commit-message";
 import { restoreRejectReason } from "./sync/path";
+import { currentLocalPlatform } from "./sync/local-platform";
 import { decodeStoredPath } from "./sync/path-codec";
 import { ensureParentDirs, toArrayBuffer, writeLocalFile } from "./sync/vault-io";
 import { buildChangeTree, changeActionLabel, type TreeNode } from "./sync-history-tree";
@@ -767,7 +768,7 @@ class SyncHistoryModal extends Modal {
 			change.kind === EntryKind.FILE &&
 			!!change.contentHash &&
 			change.path !== UNDECODABLE_PATH &&
-			restoreRejectReason(change.path, Platform.isWin) === null
+			restoreRejectReason(change.path, currentLocalPlatform()) === null
 		);
 	}
 
@@ -775,7 +776,7 @@ class SyncHistoryModal extends Modal {
 	// 删除项按删除前内容重新创建；其余覆盖当前文件。
 	private async requestRestoreChange(change: SyncChange): Promise<void> {
 		if (this.restoring || this.selectedContent === null || this.selectedChange !== change) return;
-		const reject = restoreRejectReason(change.path, Platform.isWin);
+		const reject = restoreRejectReason(change.path, currentLocalPlatform());
 		if (reject === "external") {
 			new Notice("库外文件不参与同步，不能恢复");
 			return;

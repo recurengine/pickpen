@@ -12,6 +12,7 @@ const REASON_ORDER: readonly BlockedReason[] = [
 	"oversized",
 	"read_failed",
 	"case_conflict",
+	"file_dir_conflict",
 	"path_unencodable",
 	"path_invalid_on_platform",
 	"remote_oversized",
@@ -24,6 +25,7 @@ const GROUP_LABELS: Record<BlockedReason, string> = {
 	oversized: "超过单文件上限",
 	read_failed: "无法读取本地内容",
 	case_conflict: "大小写冲突",
+	file_dir_conflict: "文件/文件夹冲突",
 	path_unencodable: "路径过深无法加密",
 	path_invalid_on_platform: "名称在当前系统不可用",
 	remote_oversized: "云端存量文件超限",
@@ -64,7 +66,9 @@ export function blockedReasonLabel(reason: BlockedReason, maxFileSizeBytes: numb
 		case "read_failed":
 			return "无法读取本地内容，下次同步会重试";
 		case "case_conflict":
-			return "与另一项名称仅大小写不同";
+			return "与另一项名称仅大小写不同，请重命名其中一个后重试";
+		case "file_dir_conflict":
+			return "同一路径在另一设备是文件/文件夹，请重命名后重试";
 		case "path_unencodable":
 			return "路径过深或名称无法加密，暂不能同步";
 		case "path_invalid_on_platform":

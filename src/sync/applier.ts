@@ -10,7 +10,8 @@ import { App, normalizePath } from "obsidian";
 
 import { isTooBig } from "../excludes";
 import { openForLocal, remoteHash } from "../crypto/vault-key-store";
-import { fsErrnoOf, isBusyPathError, isMissingPathError, withPathContext } from "./fs-errors";
+import { debugLog } from "../debug-log";
+import { fsErrnoOf, isBusyPathError, isMissingPathError, withPathContext, writeErrnoOf } from "./fs-errors";
 import { ProgressTracker, type ProgressCallback } from "./progress";
 import { beginTransfer, endTransfer } from "./transfer-journal";
 import { sha256Hex } from "./content-hash";
@@ -285,6 +286,10 @@ export class Applier {
 							processed = false;
 							continue;
 						}
+						// 仅本地日志：方便从用户调试日志定位具体路径，不上报、不进错误消息
+						debugLog.warn(
+							`[pickpen] 创建目录 ${action.path} 失败（${writeErrnoOf(err) || (err as Error)?.message || String(err)}）`,
+						);
 						throw err;
 					}
 					continue;
@@ -395,6 +400,10 @@ export class Applier {
 						processed = false;
 						continue;
 					}
+					// 仅本地日志：方便从用户调试日志定位具体路径，不上报、不进错误消息
+					debugLog.warn(
+						`[pickpen] 写入 ${action.path} 失败（${writeErrnoOf(err) || (err as Error)?.message || String(err)}）`,
+					);
 					throw err;
 				}
 

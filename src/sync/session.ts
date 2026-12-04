@@ -3,7 +3,7 @@
 // 第二个 Session，只设置 rerun_requested，当前 Session 结束后合并运行下一轮。
 // 运行期间的新文件事件进入下一轮 dirty 集合，不混入本轮已取得快照的计划。
 
-import { App, Platform, normalizePath } from "obsidian";
+import { App, Platform, TFolder, normalizePath } from "obsidian";
 
 import { openForLocal, remoteHash, sealForRemote, vaultKeys } from "../crypto/vault-key-store";
 import { canEncodePath } from "../crypto/path-crypto";
@@ -28,11 +28,12 @@ import {
 import { Applier, ApplyBlockedError } from "./applier";
 import { BaseStore } from "./base-store";
 import { mergeBlockedDetails, type BlockedPathInfo } from "./blocked";
-import { isMissingPathError, LocalWriteBlockedError, withPathContext } from "./fs-errors";
+import { isMissingPathError, LocalWriteBlockedError, withPathContext, writeErrnoOf } from "./fs-errors";
 import { sha256Hex } from "./content-hash";
 import { LocalSnapshotBuilder } from "./local-snapshot";
 import { resolveConflictsByMerge, type MergePassResult } from "./merge-pass";
-import { collectExternalCleanupPaths, isExternalPath, isLocalPathLandable, nfcPath } from "./path";
+import { collectExternalCleanupPaths, detectCaseConflicts, isExternalPath, isLocalPathLandable, nfcPath } from "./path";
+import { currentLocalPlatform } from "./local-platform";
 import { encodeDeletes, encodePuts, indexPaths, PATH_MODE_ENCRYPTED, PATH_MODE_PLAIN, treeRoot } from "./path-codec";
 import { PendingStore } from "./pending-store";
 import { entriesEqual, isConflictCopyPath, isRemoteOversized, plan } from "./planner";
@@ -107,6 +108,28 @@ function sameEntriesExcept(
 function vaultPaths(app: App): string[] {
 	const v = app.vault as unknown as { getFiles?: () => Array<{ path: string }> };
 	return (v.getFiles?.() ?? []).map((f) => f.path);
+}
+
+/**
+ * vault 内全部文件/目录及其类型（含被选择性同步排除的路径）。
+ * 被排除的同名路径仍在磁盘上参与大小写解析，会挡住同路径写入，因此冲突检测必须看到它们。
+ * 测试以最小 deps 直调私有方法时 vault 可能没有索引方法。
+ */
+function vaultPathKinds(app: App): Array<{ path: string; isDir: boolean }> {
+	const v = app.vault as unknown as {
+		getFiles?: () => Array<{ path: string }>;
+		getAllLoadedFiles?: () => Array<{ path: string }>;
+	};
+	const all = v.getAllLoadedFiles?.();
+	if (all) {
+		const out: Array<{ path: string; isDir: boolean }> = [];
+		for (const f of all) {
+			if (f.path === "" || f.path === "/") continue;
+			out.push({ path: normalize(f.path), isDir: f instanceof TFolder });
+		}
+		return out;
+	}
+	return (v.getFiles?.() ?? []).map((f) => ({ path: normalize(f.path), isDir: false }));
 }
 
 export interface SyncStatus {
@@ -205,6 +228,11 @@ export class ReconcileSession {
 	private platformBlockedPaths: string[] = [];
 	/** 其中 active 且未被选择性同步排除的路径：仅用于状态展示（tombstone 不展示） */
 	private platformBlockedDetails: BlockedPathInfo[] = [];
+	/** 仅大小写不同 / 文件目录 kind 冲突的路径（含后代）：移动端写盘前必须阻塞 */
+	private caseConflictPaths = new Set<string>();
+	private caseConflictDetails: BlockedPathInfo[] = [];
+	private kindConflictPaths = new Set<string>();
+	private kindConflictDetails: BlockedPathInfo[] = [];
 	/** apply 阶段被系统拒绝写入的路径：UI 展示为未同步，planner 本轮不再为它生成动作 */
 	private readonly applyBlockedPaths = new Map<string, BlockedPathInfo>();
 	/** 同一会话同一 errno 只上报一次，避免 recover/sync 双报与每轮重复 */
@@ -363,6 +391,8 @@ export class ReconcileSession {
 				...this.blockedPaths,
 				...this.deferredRacePaths.keys(),
 				...this.platformBlockedPaths,
+				...this.caseConflictPaths,
+				...this.kindConflictPaths,
 				...this.applyBlockedPaths.keys(),
 			]),
 		];
@@ -381,6 +411,10 @@ export class ReconcileSession {
 		this.oversizedRemotePaths = [];
 		this.platformBlockedPaths = [];
 		this.platformBlockedDetails = [];
+		this.caseConflictPaths.clear();
+		this.caseConflictDetails = [];
+		this.kindConflictPaths.clear();
+		this.kindConflictDetails = [];
 		this.confirmedDeletePaths.clear();
 		this.roundConfirmedDeletes.clear();
 		this.maxFileSizeBytes = 0;
@@ -511,7 +545,13 @@ export class ReconcileSession {
 		// 展示用的合并（本地原因优先）：只影响状态文案，planner 仍分开消费各自的原始集合。
 		// 平台不可落地路径没有「本地」来源，与本地阻塞一起作为最高优先级的已知原因参与合并
 		const blockedDetails = mergeBlockedDetails(
-			[...this.localBlockedDetails, ...this.applyBlockedPaths.values(), ...this.platformBlockedDetails],
+			[
+				...this.localBlockedDetails,
+				...this.applyBlockedPaths.values(),
+				...this.platformBlockedDetails,
+				...this.kindConflictDetails,
+				...this.caseConflictDetails,
+			],
 			this.oversizedRemotePaths,
 			[...this.deferredRacePaths.keys()],
 		).filter((detail) => !isExternalPath(detail.path));
@@ -836,6 +876,85 @@ export class ReconcileSession {
 		});
 	}
 
+	/**
+	 * 计算仅大小写不同 / 文件目录 kind 冲突的路径（含后代）。
+	 * - 移动端文件系统按大小写不敏感处理：远端/本地任一侧存在大小写变体时，写盘可能被系统
+	 *   按同一路径解析（静默合并），或在部分存储上直接抛 FILE_NOTCREATED。
+	 * - 本地是文件、远端是目录时，planner 会生成「在文件下建子路径」的 write；本地是目录、
+	 *   远端是文件时会覆盖目录。两者都会中止整轮 apply。
+	 * 只有出现在 L/R 的路径会进入展示与 planner 阻塞；被排除的本地路径只参与检测。
+	 */
+	private computePathConflicts(
+		app: App,
+		local: Snapshot,
+		remoteEntries: Snapshot["entries"],
+		base: Snapshot | null,
+	): { casePaths: Set<string>; kindPaths: Set<string> } {
+		const candidate = new Set<string>([
+			...Object.keys(local.entries),
+			...Object.keys(remoteEntries),
+			...(base ? Object.keys(base.entries) : []),
+		]);
+		const localKinds = new Map<string, boolean>();
+		for (const { path, isDir } of vaultPathKinds(app)) localKinds.set(path, isDir);
+		for (const [path, entry] of Object.entries(local.entries)) {
+			localKinds.set(path, (entry.kind ?? KIND_FILE) === KIND_DIR);
+		}
+		const remoteKinds = new Map<string, boolean>();
+		for (const [path, entry] of Object.entries(remoteEntries)) {
+			remoteKinds.set(path, (entry.kind ?? KIND_FILE) === KIND_DIR);
+		}
+
+		const groups = new Map<string, Array<{ path: string; isDir: boolean }>>();
+		const knownPaths = new Set<string>();
+		const add = (path: string, isDir: boolean): void => {
+			const key = this.deps.caseInsensitive ? path.normalize("NFC").toLowerCase() : path;
+			const list = groups.get(key);
+			if (list) list.push({ path, isDir });
+			else groups.set(key, [{ path, isDir }]);
+			knownPaths.add(path);
+		};
+		for (const [path, isDir] of localKinds) add(path, isDir);
+		for (const [path, isDir] of remoteKinds) add(path, isDir);
+		// 远端 manifest 不一定显式包含目录行（如 IMA/x.md 只有文件行）；把路径前缀也按目录纳入，
+		// 否则本地新建的 ima 目录会绕过大小写冲突检测被上传成第二个目录。
+		for (const path of [...knownPaths]) {
+			const parts = path.split("/");
+			for (let i = 1; i < parts.length; i++) {
+				const prefix = parts.slice(0, i).join("/");
+				if (!knownPaths.has(prefix)) add(prefix, true);
+			}
+		}
+
+		const kindSeeds = new Set<string>();
+		const caseSeeds = new Set<string>();
+		for (const list of groups.values()) {
+			const paths = new Set(list.map((item) => item.path.normalize("NFC")));
+			const kinds = new Set(list.map((item) => item.isDir));
+			if (kinds.size > 1) for (const item of list) kindSeeds.add(item.path);
+			if (this.deps.caseInsensitive && paths.size > 1) {
+				for (const item of list) caseSeeds.add(item.path);
+			}
+		}
+		const expand = (seeds: Set<string>): Set<string> => {
+			const out = new Set<string>();
+			for (const path of candidate) {
+				for (const seed of seeds) {
+					if (path === seed || path.startsWith(seed + "/")) {
+						out.add(path);
+						break;
+					}
+				}
+			}
+			return out;
+		};
+		const kindPaths = expand(kindSeeds);
+		const casePaths = expand(caseSeeds);
+		// kind 冲突优先展示：同一路径不再重复标成大小写冲突
+		for (const path of kindPaths) casePaths.delete(path);
+		return { casePaths, kindPaths };
+	}
+
 	private async runOnce(forceAudit: boolean, interactive: boolean, rehashAll: boolean): Promise<void> {
 		const { app, baseStore, pendingStore, localBuilder, remote } = this.deps;
 		const settings = this.deps.getSettings();
@@ -1005,13 +1124,13 @@ export class ReconcileSession {
 			(p) => !isExternalPath(p) && isRemoteOversized(remoteEntries[p], maxFileSizeBytes),
 		);
 
-		// 6c. 远端路径在当前平台不可原样落地（如 Windows 文件名含 `"`）：一律阻塞，不产生本地动作。
-		// 这类路径写盘必然失败（Win32 ERROR_INVALID_NAME → Node ENOENT），若放任 planner 生成动作，
-		// 整轮 apply 会中止、pending 无法应用，设备将永久卡死。必须含 tombstone：planner 会为远端
-		// tombstone 生成 trash/rmdir，而 rmdir 的存在性检查没有异常兜底，非法目录名同样会抛错。
-		// 只在远端 entries 里存在的 key 上判定（不回退 Base——钉住过期 Base 会让 target_root_hash
-		// 与服务端不符，触发 12018）。
-		const isWindows = Platform.isWin;
+		// 6c. 远端路径在当前平台不可原样落地（如 Windows 文件名含 `"`、Android 文件名含
+		// `? * :` 或单段超 255 字节）：一律阻塞，不产生本地动作。这类路径写盘必然失败，
+		// 若放任 planner 生成动作，整轮 apply 会中止、pending 无法应用，设备将永久卡死。
+		// 必须含 tombstone：planner 会为远端 tombstone 生成 trash/rmdir，而 rmdir 的存在性
+		// 检查没有异常兜底，非法目录名同样会抛错。只在远端 entries 里存在的 key 上判定
+		// （不回退 Base——钉住过期 Base 会让 target_root_hash 与服务端不符，触发 12018）。
+		const localPlatform = currentLocalPlatform();
 		// 库外伪路径（Obsidian 1.14.4+ TExternalFile 曾被旧版本当普通笔记上传）：
 		// - 宽口径全部从平台阻塞/提示中剔除（isExcluded 已让 planner 跳过）；
 		// - 只对 Windows 盘符型（file:C:/...）自动清理远端，POSIX 型 file:/Users/... 仅隐藏，
@@ -1021,7 +1140,7 @@ export class ReconcileSession {
 			(p) => pathMode !== PATH_MODE_ENCRYPTED || canEncodePath(p),
 		);
 		this.platformBlockedPaths = Object.keys(remoteEntries).filter(
-			(p) => !isExternalPath(p) && !isLocalPathLandable(p, isWindows),
+			(p) => !isExternalPath(p) && !isLocalPathLandable(p, localPlatform),
 		);
 		this.platformBlockedDetails = this.platformBlockedPaths
 			.filter((p) => {
@@ -1041,6 +1160,27 @@ export class ReconcileSession {
 			);
 		}
 
+		// 6d. 仅大小写不同 / 文件目录 kind 冲突：移动端写盘前必须阻塞，否则会写失败或静默合并。
+		const conflicts = this.computePathConflicts(app, local, remoteEntries, base);
+		this.caseConflictPaths = conflicts.casePaths;
+		this.caseConflictDetails = [...conflicts.casePaths]
+			.filter((path) => path in remoteEntries || path in local.entries)
+			.map((path) => ({ path, reason: "case_conflict" as const }));
+		this.kindConflictPaths = conflicts.kindPaths;
+		this.kindConflictDetails = [...conflicts.kindPaths]
+			.filter((path) => path in remoteEntries || path in local.entries)
+			.map((path) => ({ path, reason: "file_dir_conflict" as const }));
+		if (this.kindConflictDetails.length > 0) {
+			debugLog.warn(
+				`[pickpen] ${this.kindConflictDetails.length} 个路径存在文件/目录冲突，已阻塞（如：${this.kindConflictDetails[0].path}）`,
+			);
+		}
+		if (this.caseConflictDetails.length > 0) {
+			debugLog.warn(
+				`[pickpen] ${this.caseConflictDetails.length} 个路径存在大小写冲突，已阻塞（如：${this.caseConflictDetails[0].path}）`,
+			);
+		}
+
 		// 7. 三方对账（§9.1 步骤 7）
 		this.beginPhase("planning");
 		this.roundConfirmedDeletes = new Set(this.confirmedDeletePaths);
@@ -1051,6 +1191,8 @@ export class ReconcileSession {
 				...this.blockedPaths,
 				...this.deferredRacePaths.keys(),
 				...this.platformBlockedPaths,
+				...this.caseConflictPaths,
+				...this.kindConflictPaths,
 				...this.applyBlockedPaths.keys(),
 			]),
 		].filter((p) => !isExternalPath(p));
@@ -1459,7 +1601,7 @@ export class ReconcileSession {
 						.filter(
 							(a) =>
 								!externalActionPaths.has(a.path) &&
-								!isLocalPathLandable(a.path, Platform.isWin),
+								!isLocalPathLandable(a.path, currentLocalPlatform()),
 						)
 						.map((a) => a.path),
 				);
@@ -1468,22 +1610,136 @@ export class ReconcileSession {
 						`[pickpen] pending 中有 ${externalActionPaths.size} 个库外文件伪路径，跳过本地落地`,
 					);
 				}
+				// 旧 pending 里的大小写变体/文件目录 kind 冲突：与非法名一样跳过，避免每轮重放失败。
+				// 大小写按整个路径前缀判定：即使动作是写“IMA/新文件.md”、本地只有 ima 目录，
+				// 也要跳过——不同存储上大小写变体可能直接抛 FILE_NOTCREATED。
+				const localPathKinds = new Map(
+					vaultPathKinds(this.deps.app).map((item) => [item.path, item.isDir] as const),
+				);
+				const manifestKinds = new Map(
+					Object.entries(manifest.entries).map(
+						([path, entry]) =>
+							[path, (entry.kind ?? KIND_FILE) === KIND_DIR] as const,
+					),
+				);
+				const conflictPrefixes = new Set<string>();
+				for (const path of [
+					...pending.apply_actions.map((action) => action.path),
+					...Object.keys(manifest.entries),
+					...localPathKinds.keys(),
+				]) {
+					const parts = path.split("/");
+					for (let i = 1; i <= parts.length; i++) {
+						conflictPrefixes.add(parts.slice(0, i).join("/"));
+					}
+				}
+				const caseConflictSet = new Set(
+					this.deps.caseInsensitive
+						? detectCaseConflicts([...conflictPrefixes], true).map((p) => p.normalize("NFC"))
+						: [],
+				);
+				const hasCaseConflict = (path: string): boolean => {
+					const parts = path.split("/");
+					for (let i = 1; i <= parts.length; i++) {
+						if (caseConflictSet.has(parts.slice(0, i).join("/").normalize("NFC"))) {
+							return true;
+						}
+					}
+					return false;
+				};
+				const kindBlockedPaths = new Set<string>();
+				for (const action of pending.apply_actions) {
+					if (externalActionPaths.has(action.path) || unlandablePaths.has(action.path)) continue;
+					const parts = action.path.split("/");
+					let blocked = false;
+					for (let i = 1; i <= parts.length; i++) {
+						const prefix = parts.slice(0, i).join("/");
+						const localKind = localPathKinds.get(prefix);
+						const manifestKind = manifestKinds.get(prefix);
+						// 同一路径在两端类型不同：删除也可能删错类型，整条子树跳过
+						if (
+							localKind !== undefined &&
+							manifestKind !== undefined &&
+							localKind !== manifestKind
+						) {
+							blocked = true;
+							break;
+						}
+						// 祖先在本地是文件：写其子路径/建其子目录都落不下去
+						if (
+							i < parts.length &&
+							localKind === false &&
+							(action.kind === "write" || action.kind === "mkdir")
+						) {
+							blocked = true;
+							break;
+						}
+					}
+					if (!blocked) {
+						const localKind = localPathKinds.get(action.path);
+						if (action.kind === "write" && localKind === true) blocked = true;
+						else if (action.kind === "mkdir" && localKind === false) blocked = true;
+					}
+					if (blocked) kindBlockedPaths.add(action.path);
+				}
+				const caseBlockedPaths = new Set(
+					pending.apply_actions
+						.filter(
+							(action) =>
+								!externalActionPaths.has(action.path) &&
+								!unlandablePaths.has(action.path) &&
+								!kindBlockedPaths.has(action.path) &&
+								hasCaseConflict(action.path),
+						)
+						.map((action) => action.path),
+				);
+				// 本轮若在后续步骤提前结束，状态卡也要能说明「哪个文件没同步」；
+				// 只展示 write/mkdir（trash/rmdir 是已删除路径，不应挂在「未同步」里）
+				this.platformBlockedPaths = [...unlandablePaths];
+				this.platformBlockedDetails = pending.apply_actions
+					.filter(
+						(action) =>
+							unlandablePaths.has(action.path) &&
+							(action.kind === "write" || action.kind === "mkdir"),
+					)
+					.map((action) => ({ path: action.path, reason: "path_invalid_on_platform" as const }));
+				this.kindConflictPaths = kindBlockedPaths;
+				this.kindConflictDetails = pending.apply_actions
+					.filter(
+						(action) =>
+							kindBlockedPaths.has(action.path) &&
+							(action.kind === "write" || action.kind === "mkdir"),
+					)
+					.map((action) => ({ path: action.path, reason: "file_dir_conflict" as const }));
+				this.caseConflictPaths = caseBlockedPaths;
+				this.caseConflictDetails = pending.apply_actions
+					.filter(
+						(action) =>
+							caseBlockedPaths.has(action.path) &&
+							(action.kind === "write" || action.kind === "mkdir"),
+					)
+					.map((action) => ({ path: action.path, reason: "case_conflict" as const }));
 				if (unlandablePaths.size > 0) {
 					debugLog.warn(
 						`[pickpen] pending 中有 ${unlandablePaths.size} 个路径在当前平台不可落地，跳过本地落地`,
 					);
-					// 本轮若在后续步骤提前结束，状态卡也要能说明「哪个文件没同步」；
-					// 只展示 write/mkdir（trash/rmdir 是已删除路径，不应挂在「未同步」里）
-					this.platformBlockedPaths = [...unlandablePaths];
-					this.platformBlockedDetails = pending.apply_actions
-						.filter(
-							(a) =>
-								unlandablePaths.has(a.path) && (a.kind === "write" || a.kind === "mkdir"),
-						)
-						.map((a) => ({ path: a.path, reason: "path_invalid_on_platform" as const }));
+				}
+				if (kindBlockedPaths.size > 0) {
+					debugLog.warn(
+						`[pickpen] pending 中有 ${kindBlockedPaths.size} 个路径存在文件/目录冲突，跳过本地落地`,
+					);
+				}
+				if (caseBlockedPaths.size > 0) {
+					debugLog.warn(
+						`[pickpen] pending 中有 ${caseBlockedPaths.size} 个路径存在大小写冲突，跳过本地落地`,
+					);
 				}
 				const actions = pending.apply_actions.filter(
-					(a) => !unlandablePaths.has(a.path) && !externalActionPaths.has(a.path),
+					(action) =>
+						!unlandablePaths.has(action.path) &&
+						!externalActionPaths.has(action.path) &&
+						!kindBlockedPaths.has(action.path) &&
+						!caseBlockedPaths.has(action.path),
 				);
 				// 记录计划时目标的本地状态：重放间隔可能跨轮/重启，用户改过、删过或新建过时不能覆盖
 				const retryExpectedHashes = new Map<string, string>();
@@ -1527,6 +1783,8 @@ export class ReconcileSession {
 						skippedPaths.has(path) ||
 						unlandablePaths.has(path) ||
 						externalActionPaths.has(path) ||
+						kindBlockedPaths.has(path) ||
+						caseBlockedPaths.has(path) ||
 						isOutOfScope(path),
 					outOfScope: isOutOfScope,
 				});
@@ -1541,7 +1799,13 @@ export class ReconcileSession {
 					this.lastError = "部分文件暂时无法写入，已保留待重试";
 					this.handleApplyBlocked("recover", err);
 				} else {
-					reportError("recover", err);
+					const errno = writeErrnoOf(err);
+					reportError("recover", err, errno ? { fsErrno: errno } : undefined);
+					// 未知失败：给出可见状态并按退避重试，避免 Poller 每 20 秒空转
+					this.lastError = "恢复未完成，稍后自动重试";
+					this.applyRetryNotBefore = Date.now() + APPLY_RETRY_BACKOFF_MS;
+					this.scheduleApplyRetry();
+					this.report();
 				}
 				return false;
 			}

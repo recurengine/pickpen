@@ -241,3 +241,112 @@ describe("Windows 平台不可落地路径", () => {
 		},
 	);
 });
+
+describe("Android 平台不可落地路径", () => {
+	const ANDROID_BAD = "ima/字课/字课05?.md";
+	const ANDROID_BAD_DIR = "课件?合集";
+	let original: typeof Platform;
+	beforeEach(() => {
+		original = { ...Platform };
+		Object.assign(Platform, { isWin: false, isMobile: true, isAndroidApp: true });
+	});
+	afterEach(() => {
+		Object.assign(Platform, original);
+	});
+
+	it("远端 active 非法名：不写盘、不提交，状态展示为未同步", async () => {
+		const entries = { [ANDROID_BAD]: active(A) };
+		const headRoot = await treeRoot(entries, PATH_MODE_PLAIN);
+		const { deps, writeBinary, saveBase, commitSnapshot } = fakeDeps({
+			manifestEntries: entries,
+			headRoot,
+		});
+		const session = new ReconcileSession(deps as never);
+
+		session.requestRun({ forceAudit: true });
+		await waitForIdle(session);
+
+		expect(writeBinary).not.toHaveBeenCalled();
+		expect(commitSnapshot).not.toHaveBeenCalled();
+		expect(saveBase).toHaveBeenCalled();
+		const status = lastStatus(deps);
+		expect(status.lastError).toBe("");
+		expect(status.allSynced).toBe(false);
+		expect(status.blockedDetails).toEqual([
+			{ path: ANDROID_BAD, reason: "path_invalid_on_platform" },
+		]);
+	});
+
+	it("远端非法名 tombstone：不生成 trash/rmdir，也不展示为未同步", async () => {
+		const entries: Snapshot["entries"] = {
+			[ANDROID_BAD]: { state: "deleted" },
+			[ANDROID_BAD_DIR]: { state: "deleted", kind: 2 },
+		};
+		const headRoot = await treeRoot(entries, PATH_MODE_PLAIN);
+		const { deps, writeBinary, saveBase } = fakeDeps({ manifestEntries: entries, headRoot });
+		const adapter = deps.app.vault.adapter as unknown as {
+			exists: ReturnType<typeof vi.fn>;
+			rmdir: ReturnType<typeof vi.fn>;
+		};
+		const session = new ReconcileSession(deps as never);
+
+		session.requestRun({ forceAudit: true });
+		await waitForIdle(session);
+
+		expect(writeBinary).not.toHaveBeenCalled();
+		expect(adapter.rmdir).not.toHaveBeenCalled();
+		expect(adapter.exists).not.toHaveBeenCalledWith(ANDROID_BAD_DIR);
+		expect(saveBase).toHaveBeenCalled();
+		const status = lastStatus(deps);
+		expect(status.lastError).toBe("");
+		expect(status.blockedDetails).toEqual([]);
+		expect(status.allSynced).toBe(true);
+	});
+
+	it.each(["applying", "committed"] as const)(
+		"毒 pending（phase=%s）：过滤不可落地动作后完成落地并清空 pending",
+		async (phase) => {
+			const emptyHash = await sha256Hex(new Uint8Array());
+			const entries = {
+				[ANDROID_BAD]: active(emptyHash, "0"),
+				[OK]: active(emptyHash, "0"),
+			};
+			const headRoot = await treeRoot(entries, PATH_MODE_PLAIN);
+			const pending: PendingLog = {
+				schema_version: 2,
+				vault_id: "42",
+				base_revision: "1",
+				base_root_hash: "r1",
+				target_root_hash: headRoot,
+				phase,
+				target_revision: "2",
+				apply_actions: [
+					{ kind: "write", path: ANDROID_BAD, content_hash: emptyHash, size: "0" },
+					{ kind: "write", path: OK, content_hash: emptyHash, size: "0" },
+				],
+				created_at: "2026-11-03T12:00:00Z",
+			};
+			const { deps, writeBinary, saveBase, clear } = fakeDeps({
+				manifestEntries: entries,
+				headRoot,
+				unchanged: true,
+				pending,
+			});
+			const session = new ReconcileSession(deps as never);
+
+			session.requestRun({ forceAudit: true });
+			await waitForIdle(session);
+
+			expect(writeBinary).toHaveBeenCalledTimes(1);
+			expect(writeBinary).toHaveBeenCalledWith(OK, expect.anything());
+			expect(writeBinary).not.toHaveBeenCalledWith(ANDROID_BAD, expect.anything());
+			expect(clear).toHaveBeenCalled();
+			expect(saveBase).toHaveBeenCalled();
+			const opts = (saveBase.mock.calls[0] as unknown[])[1] as {
+				unverified: (path: string) => boolean;
+			};
+			expect(opts.unverified(ANDROID_BAD)).toBe(true);
+			expect(lastStatus(deps).lastError).toBe("");
+		},
+	);
+});

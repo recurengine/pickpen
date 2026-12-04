@@ -5,6 +5,7 @@ export type BlockedReason =
 	| "oversized" // 本地文件超过当前套餐的单文件上限
 	| "read_failed" // 本地内容读取失败（下一轮会重试）
 	| "case_conflict" // 与另一路径仅大小写不同，大小写不敏感平台上无法共存
+	| "file_dir_conflict" // 同一路径在另一端是文件/文件夹，本机无法按当前类型落地
 	| "path_unencodable" // 路径加密仓库：NFC/长度/目录层数超出 token 编码能力
 	| "path_invalid_on_platform" // 远端路径在当前系统不合法（Windows 非法字符/保留名等），本机永远无法落地
 	| "remote_oversized" // 云端已有内容超过当前套餐的单文件上限（升级套餐后自动恢复）
