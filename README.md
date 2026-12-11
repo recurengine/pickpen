@@ -2,6 +2,17 @@
 
 Pickpen Sync 是一款本地优先的 Obsidian 云同步插件。
 
+## 常见问题
+
+### 安装时提示 No appropriate version found
+
+这说明你当前的 Obsidian 版本低于插件要求的最低版本（1.13.0）。请先把 Obsidian 升级到 1.13.0 或更高版本，再重新安装本插件：
+
+- 桌面端：在 `设置 → 通用 → 检查更新` 中更新，或前往 [Obsidian 官网](https://obsidian.md/download) 下载最新版
+- 移动端：在应用商店更新，或从官网下载安装包覆盖安装
+
+升级完成后，回到 `设置 → 第三方插件` 重新安装或启用 Pickpen Sync 即可。
+
 ## 主要功能
 
 - 在桌面端和移动端之间同步 Vault 文件，自动检测本地及远端改动。
