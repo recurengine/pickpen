@@ -88,6 +88,11 @@ export async function fetchVaultsAndCapability(
 	return { vaults: resp.vaults.map(vaultInfoFromProto), serverE2eeVersion: resp.serverE2eeVersion };
 }
 
+// defaultCreateEncryption 新建仓库时端到端加密开关的默认值：服务端支持路径加密（v2）才默认开启
+export function defaultCreateEncryption(serverE2eeVersion: number): boolean {
+	return serverE2eeVersion >= 2;
+}
+
 // fetchVaultQuota 从订阅接口获取已创建数量和当前套餐总上限。
 export async function fetchVaultQuota(client: RemoteClient): Promise<VaultQuota | undefined> {
 	const [plansReply, subscriptionReply] = await Promise.all([
@@ -302,19 +307,20 @@ class VaultManagerModal extends Modal {
 
 	private renderCreateAction(bound: boolean): void {
 		let newName = "";
-		let encrypt = false;
 		const atLimit = this.quota?.atLimit ?? false;
-		const canCreateEncrypted = this.serverE2eeVersion >= 2;
+		const canCreateEncrypted = defaultCreateEncryption(this.serverE2eeVersion);
+		let encrypt = canCreateEncrypted;
 		const createCard = this.actionsEl.createDiv({ cls: "pickpen-vault-card pickpen-vault-create" });
 		new TextComponent(createCard)
 			.setPlaceholder(this.plugin.app.vault.getName())
 			.setDisabled(atLimit)
 			.onChange((value) => (newName = value.trim()));
 		// 端到端加密开关：新版插件新建加密仓库即「内容+文件名/目录」加密，不再提供只加密内容的选项。
-		// 旧服务端不支持路径加密，此时禁用开关（避免建出只有内容加密的仓库）。
+		// 默认开启（服务端支持 v2 时）；旧服务端不支持路径加密，此时禁用并保持关闭（避免建出只有内容加密的仓库）。
 		const encryptRow = createCard.createDiv({ cls: "pickpen-vault-encrypt" });
 		new ToggleComponent(encryptRow)
 			.setDisabled(atLimit || !canCreateEncrypted)
+			.setValue(encrypt)
 			.setTooltip(
 				canCreateEncrypted
 					? "内容、文件名与目录名都在本机加密后再上传；服务端不可读。密码忘记后无法恢复，所有设备都需要新版插件"
