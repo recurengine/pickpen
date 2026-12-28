@@ -22,14 +22,13 @@ class FolderExclusionModal extends Modal {
 		this.plugin = plugin;
 		this.onChange = onChange;
 		this.modalEl.classList.add("pickpen-exclude-modal");
-		if (Platform.isMobile) this.modalEl.classList.add("is-mobile");
+		if (Platform.isMobile) this.modalEl.classList.add("pickpen-mobile");
 	}
 
 	onOpen(): void {
 		const { contentEl } = this;
 		contentEl.empty();
-		const header = contentEl.createDiv({ cls: "pickpen-vault-header" });
-		header.createEl("h3", { text: "需要排除的文件夹" });
+		this.setTitle("需要排除的文件夹");
 		contentEl.createDiv({
 			cls: "setting-item-description pickpen-vault-desc",
 			text: "被排除的文件夹及其子文件夹都不会被同步（含已有的和之后新建的）。",

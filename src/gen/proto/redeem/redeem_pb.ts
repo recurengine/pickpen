@@ -35,7 +35,7 @@ export const RedeemRequestSchema: GenMessage<RedeemRequest> = /*@__PURE__*/
  */
 export type RedeemReply = Message<"redeem.RedeemReply"> & {
   /**
-   * 本次发放的档位标识：pro 或 max。
+   * 本次发放的档位标识：pro、max 或 ultra。
    *
    * @generated from field: string plan_id = 1;
    */

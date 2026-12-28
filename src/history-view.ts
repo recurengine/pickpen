@@ -84,6 +84,7 @@ export function installHistoryFeature(plugin: PickpenPlugin): void {
 	plugin.addCommand({
 		id: "history-active-file",
 		name: "查看当前文件的版本历史",
+		icon: "history",
 		callback: () => {
 			const file = plugin.app.workspace.getActiveFile();
 			if (!file) {
@@ -157,7 +158,7 @@ class HistoryModal extends Modal {
 		this.currentPath = currentPath;
 		this.displayPath = displayPath;
 		this.modalEl.classList.add("pickpen-history-modal");
-		if (Platform.isMobile) this.modalEl.classList.add("is-mobile");
+		if (Platform.isMobile) this.modalEl.classList.add("pickpen-mobile");
 	}
 
 	async onOpen(): Promise<void> {
@@ -179,17 +180,12 @@ class HistoryModal extends Modal {
 		}
 		const { contentEl } = this;
 		contentEl.empty();
-		// 标题行：h3 与「刷新」同行
-		const header = contentEl.createDiv({ cls: "pickpen-history-header" });
-		header.createEl("h3", { text: `版本历史：${this.displayPath.split("/").pop()}` });
-		new ButtonComponent(header)
-			.setButtonText("刷新")
-			.onClick(() => {
-				this.versions = [];
-				this.pageToken = "";
-				void this.loadVersions(true);
-			});
-		contentEl.createDiv({ cls: "pickpen-history-path", text: this.displayPath });
+		const filename = this.displayPath.split("/").pop() ?? this.displayPath;
+		this.setTitle(`版本历史：${filename}`);
+		// 根目录文件标题已含文件名，下面再显示一遍完整路径会重复；仅在路径含目录时补充
+		if (this.displayPath !== filename) {
+			contentEl.createDiv({ cls: "pickpen-history-path", text: this.displayPath });
+		}
 		// 双栏：左列表 / 右预览
 		const split = contentEl.createDiv({ cls: "pickpen-history-split" });
 		const listPane = split.createDiv({ cls: "pickpen-history-list-pane" });
@@ -235,7 +231,7 @@ class HistoryModal extends Modal {
 	private renderMobileListScreen(): void {
 		this.mobileMainEl.empty();
 		this.mobileMainEl.removeClass("is-detail");
-		this.listEl = this.mobileMainEl.createDiv({ cls: "pickpen-history-list is-mobile" });
+		this.listEl = this.mobileMainEl.createDiv({ cls: "pickpen-history-list pickpen-mobile" });
 		if (this.loading && this.versions.length === 0) {
 			this.renderLoading(this.listEl, "正在加载版本历史…");
 		} else if (this.versions.length > 0) {
@@ -280,9 +276,9 @@ class HistoryModal extends Modal {
 			.setDisabled(true)
 			.onClick(() => this.renderRestoreConfirmation(v));
 
-		this.restoreRowEl = this.mobileMainEl.createDiv({ cls: "pickpen-history-restore is-mobile" });
-		this.previewHeadEl = this.mobileMainEl.createDiv({ cls: "pickpen-history-preview-head is-mobile" });
-		this.previewBodyEl = this.mobileMainEl.createDiv({ cls: "pickpen-history-preview-body is-mobile markdown-preview-view" });
+		this.restoreRowEl = this.mobileMainEl.createDiv({ cls: "pickpen-history-restore pickpen-mobile" });
+		this.previewHeadEl = this.mobileMainEl.createDiv({ cls: "pickpen-history-preview-head pickpen-mobile" });
+		this.previewBodyEl = this.mobileMainEl.createDiv({ cls: "pickpen-history-preview-body pickpen-mobile markdown-preview-view" });
 	}
 
 	private renderDesktopActions(v: FileVersionInfo): void {

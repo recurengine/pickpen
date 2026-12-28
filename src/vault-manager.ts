@@ -2,7 +2,7 @@
 // 仓库按 vault_id 定位（spec §11），绑定后持久化 vault_id、名字仅展示。
 // 换绑其他仓库需先解绑；重命名仅改远端元数据（Blob 按 hash 寻址，内容存储不动），管理操作期间暂停本机同步。
 
-import { App, ButtonComponent, Modal, Notice, Platform, TextComponent, ToggleComponent } from "obsidian";
+import { App, ButtonComponent, Modal, Notice, Platform, Setting, TextComponent, ToggleComponent, setIcon, setTooltip } from "obsidian";
 
 import { requestPassword } from "./crypto/password-modal";
 import { showVaultPassword } from "./crypto/password-view-modal";
@@ -209,18 +209,27 @@ class VaultManagerModal extends Modal {
 		this.plugin = plugin;
 		this.onChange = onChange;
 		this.modalEl.classList.add("pickpen-vault-manager-modal"); // 弹窗加宽（styles.css）
-		if (Platform.isMobile) this.modalEl.classList.add("is-mobile"); // 窄屏降级：缩小按钮与字号（styles.css）
+		// 用自有类名：宿主 .is-mobile 会重新声明 --toggle-* 等变量，与本机的 .is-android 叠加会造出尺寸错位的开关
+		if (Platform.isMobile) this.modalEl.classList.add("pickpen-mobile"); // 窄屏降级（styles.css）
 	}
 
 	async onOpen(): Promise<void> {
 		const { contentEl } = this;
 		contentEl.empty();
-		// 标题行：h3 与「刷新列表」同行（header 只在 onOpen 构建一次，refresh 不碰它）
-		const header = contentEl.createDiv({ cls: "pickpen-vault-header" });
-		header.createEl("h3", { text: "仓库管理" });
-		new ButtonComponent(header)
-			.setButtonText("刷新列表")
-			.onClick(() => void this.refresh());
+		// 标题交给宿主原生 Modal 头部（与关闭按钮同一行）；刷新收成标题左侧图标按钮（只在 onOpen 构建一次）
+		this.titleEl.setText("仓库管理");
+		const headerEl = this.titleEl.parentElement;
+		if (headerEl) {
+			this.modalEl.addClass("pickpen-header-with-action");
+			const refreshButton = headerEl.createEl("button", {
+				cls: "clickable-icon pickpen-vault-refresh",
+				attr: { type: "button" },
+			});
+			headerEl.insertBefore(refreshButton, this.titleEl);
+			setIcon(refreshButton, "refresh-cw");
+			setTooltip(refreshButton, "刷新列表");
+			refreshButton.addEventListener("click", () => void this.refresh());
+		}
 		this.descEl = contentEl.createDiv({ cls: "setting-item-description pickpen-vault-desc" });
 		this.quotaEl = contentEl.createDiv({ cls: "setting-item-description pickpen-vault-quota" });
 		this.actionsEl = contentEl.createDiv();
@@ -311,14 +320,22 @@ class VaultManagerModal extends Modal {
 		const canCreateEncrypted = defaultCreateEncryption(this.serverE2eeVersion);
 		let encrypt = canCreateEncrypted;
 		const createCard = this.actionsEl.createDiv({ cls: "pickpen-vault-card pickpen-vault-create" });
-		new TextComponent(createCard)
-			.setPlaceholder(this.plugin.app.vault.getName())
-			.setDisabled(atLimit)
-			.onChange((value) => (newName = value.trim()));
+		// 仓库名称：原生 Setting 行，输入框直接沿用宿主样式（移动端为填充式输入框，桌面端为带边框输入框）
+		new Setting(createCard)
+			.setClass("pickpen-vault-name-field")
+			.setName("仓库名称")
+			.addText((text) =>
+				text
+					.setPlaceholder(this.plugin.app.vault.getName())
+					.setDisabled(atLimit)
+					.onChange((value) => (newName = value.trim())),
+			);
+		// 开关、说明与「新建仓库」按钮同一行：开关在前、文字在后，按钮靠右
+		const createRow = createCard.createDiv({ cls: "pickpen-vault-create-row" });
+		const encryptGroup = createRow.createDiv({ cls: "pickpen-vault-encrypt-group" });
 		// 端到端加密开关：新版插件新建加密仓库即「内容+文件名/目录」加密，不再提供只加密内容的选项。
 		// 默认开启（服务端支持 v2 时）；旧服务端不支持路径加密，此时禁用并保持关闭（避免建出只有内容加密的仓库）。
-		const encryptRow = createCard.createDiv({ cls: "pickpen-vault-encrypt" });
-		new ToggleComponent(encryptRow)
+		new ToggleComponent(encryptGroup)
 			.setDisabled(atLimit || !canCreateEncrypted)
 			.setValue(encrypt)
 			.setTooltip(
@@ -327,20 +344,21 @@ class VaultManagerModal extends Modal {
 					: "服务端暂不支持文件名加密，请稍后更新服务端后重试",
 			)
 			.onChange((value) => (encrypt = value));
-		encryptRow.createDiv({ cls: "pickpen-vault-encrypt-label", text: "端到端加密（含文件名与目录）" });
+		const encryptText = encryptGroup.createDiv({ cls: "pickpen-vault-encrypt-text" });
+		encryptText.createDiv({ cls: "setting-item-name", text: "端到端加密" });
 		if (!canCreateEncrypted) {
-			encryptRow.createDiv({ cls: "pickpen-vault-encrypt-hint", text: "服务端版本过低，暂不可用" });
+			encryptText.createDiv({ cls: "setting-item-description", text: "服务端版本过低，暂不可用" });
 		}
-		// 整行可点：移动端没有 hover，标签与留白区点击也切换开关。
+		// 整组可点：移动端没有 hover，标签与留白区点击也切换开关。
 		// 转发到开关自身的原生 click，与手指直接点开关走同一条链路——实测 ToggleComponent.setValue 不写回
 		// input.checked、也不触发 onChange，走它会导致开关看着切了、encrypt 却仍是 false；
-		// 点在开关本体上时跳过，交回原生行为，避免切换两次。
-		encryptRow.addEventListener("click", (evt) => {
+		// 点在开关本体上时跳过，交回原生行为，避免切换两次。按钮不在组内，不会误触切换。
+		encryptGroup.addEventListener("click", (evt) => {
 			if (atLimit || !canCreateEncrypted || (evt.target as HTMLElement).closest("input, .checkbox-container")) return;
-			encryptRow.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
+			encryptGroup.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click();
 		});
 		const createButtonText = atLimit ? "已达仓库上限" : bound ? "新建仓库" : "新建并绑定";
-		const createButton = new ButtonComponent(createCard)
+		const createButton = new ButtonComponent(createRow)
 			.setButtonText(createButtonText)
 			.setCta()
 			.setDisabled(atLimit);
@@ -500,24 +518,27 @@ class VaultManagerModal extends Modal {
 		});
 	}
 
-	// renderItem 单个仓库卡片：head（名称+徽标）+ foot（revision+按钮组）
+	// renderItem 单个仓库卡片：head（名称+徽标+revision）+ foot（按钮组）
 	private renderItem(v: VaultInfo): void {
 		const isBound = this.plugin.settings.vaultId === v.vaultId;
 		const isEmpty = v.revision === "0";
 		const card = this.listEl.createDiv({ cls: `pickpen-vault-card${isBound ? " is-current" : ""}` });
-		// 头部行：名称（粗体、超长省略）+ revision 紧随其后（两者都是仓库自身信息），徽标组靠右
+		// 头部行：名称（占剩余宽度、超长省略）+ 徽标组 + revision，同一行不换行
 		const head = card.createDiv({ cls: "pickpen-vault-card-head" });
 		head.createDiv({ cls: "pickpen-vault-card-name", text: v.name });
-		head.createDiv({ cls: "pickpen-vault-meta", text: `revision ${v.revision}` });
 		const badges = head.createDiv({ cls: "pickpen-vault-badges" });
 		if (isBound) badges.createDiv({ cls: "pickpen-vault-badge is-bound", text: "当前绑定" });
 		if (isEmpty) badges.createDiv({ cls: "pickpen-vault-badge is-empty", text: "空仓库" });
 		if (v.encrypted) {
-			badges.createDiv({
+			const encryptedBadge = badges.createDiv({
 				cls: "pickpen-vault-badge is-encrypted",
-				text: v.pathEncryptionVersion === 1 ? "内容+文件名已加密" : "仅内容加密",
+				text: v.pathEncryptionVersion === 1 ? "已加密" : "仅内容加密",
 			});
+			if (v.pathEncryptionVersion === 1) {
+				encryptedBadge.setAttribute("title", "内容、文件名与目录均已加密");
+			}
 		}
+		head.createDiv({ cls: "pickpen-vault-meta", text: `#${v.revision}` }).setAttribute("title", `revision ${v.revision}`);
 		// 底部行：操作按钮组
 		const foot = card.createDiv({ cls: "pickpen-vault-card-foot" });
 		const actions = foot.createDiv({ cls: "pickpen-vault-actions" });
@@ -561,14 +582,14 @@ class VaultManagerModal extends Modal {
 			}
 		}
 		new ButtonComponent(actions).setButtonText("重命名").onClick(() => this.startRename(v, card));
-		const deleteButton = new ButtonComponent(actions)
-			.setButtonText("删除")
-			.setDestructive();
+		// 删除与解绑互斥：已绑定只能解绑，未绑定才能删除
 		if (isBound) {
-			deleteButton.setDisabled(true).setTooltip("当前绑定仓库不可删除");
 			new ButtonComponent(actions).setButtonText("解绑").onClick(() => this.startUnbind(v));
 		} else {
-			deleteButton.onClick(() => this.startDelete(v, card));
+			new ButtonComponent(actions)
+				.setButtonText("删除")
+				.setDestructive()
+				.onClick(() => this.startDelete(v, card));
 		}
 	}
 
@@ -767,7 +788,7 @@ class ConfirmActionModal extends Modal {
 
 	onOpen(): void {
 		const { contentEl } = this;
-		contentEl.createEl("h2", { text: this.titleText });
+		this.setTitle(this.titleText);
 		const body = contentEl.createEl("p", { cls: "pickpen-confirm-body" });
 		body.setText(this.bodyText);
 		const row = contentEl.createDiv({ cls: "modal-button-container" });

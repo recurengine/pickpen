@@ -36,6 +36,8 @@ export interface PluginSettings {
 	errorReport: boolean;
 	/** 首次升级的一次性说明是否已展示（避免每次启动重复提示） */
 	errorReportNoticeShown?: boolean;
+	/** 移动端原生界面的一次性入口固定是否已完成（避免覆盖用户在 导航 设置里的增删） */
+	mobileNavAutoPinDone?: boolean;
 	// persist 落盘回调（index.ts 装配时注入 plugin.saveData，仅写 data.json 非会话键，不随 data.json 序列化）
 	persist?: () => Promise<void>;
 }

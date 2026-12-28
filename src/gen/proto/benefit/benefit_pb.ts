@@ -74,7 +74,7 @@ export const ClaimBenefitCodeRequestSchema: GenMessage<ClaimBenefitCodeRequest> 
  */
 export type ClaimBenefitCodeReply = Message<"benefit.ClaimBenefitCodeReply"> & {
   /**
-   * 本次发放的档位标识：pro 或 max。
+   * 本次发放的档位标识：pro、max 或 ultra。
    *
    * @generated from field: string plan_id = 1;
    */

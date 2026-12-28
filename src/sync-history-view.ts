@@ -50,6 +50,7 @@ export function installSyncHistoryFeature(plugin: PickpenPlugin): void {
 	plugin.addCommand({
 		id: "sync-history",
 		name: "查看同步历史",
+		icon: "history",
 		callback: () => {
 			if (!plugin.settings.accessToken || !plugin.settings.vaultId) {
 				new Notice("请先登录并绑定仓库");
@@ -118,7 +119,7 @@ class SyncHistoryModal extends Modal {
 		super(app);
 		this.plugin = plugin;
 		this.modalEl.classList.add("pickpen-history-modal", "pickpen-sync-history-modal");
-		if (Platform.isMobile) this.modalEl.classList.add("is-mobile");
+		if (Platform.isMobile) this.modalEl.classList.add("pickpen-mobile");
 	}
 
 	async onOpen(): Promise<void> {
@@ -161,22 +162,7 @@ class SyncHistoryModal extends Modal {
 
 	private renderDesktopShell(): void {
 		const { contentEl } = this;
-		const header = contentEl.createDiv({ cls: "pickpen-history-header" });
-		header.createEl("h3", { text: "同步历史" });
-		new ButtonComponent(header)
-			.setButtonText("刷新")
-			.onClick(() => {
-				if (this.restoring) return;
-				this.records = [];
-				this.pageToken = "";
-				this.selectedRecord = null;
-				this.changes = [];
-				this.tree = [];
-				this.selectedChange = null;
-				this.resetPreview();
-				this.updateRestoreAllButton();
-				void this.loadHistories(true);
-			});
+		this.setTitle("同步历史");
 		const split = contentEl.createDiv({ cls: "pickpen-history-split pickpen-sync-history-split" });
 		const listPane = split.createDiv({ cls: "pickpen-history-list-pane" });
 		this.listEl = listPane.createDiv({ cls: "pickpen-history-list" });
@@ -247,7 +233,7 @@ class SyncHistoryModal extends Modal {
 		this.mobileMainEl.empty();
 		this.mobileMainEl.removeClass("is-detail");
 		this.updateMobileBackButton();
-		this.listEl = this.mobileMainEl.createDiv({ cls: "pickpen-history-list is-mobile" });
+		this.listEl = this.mobileMainEl.createDiv({ cls: "pickpen-history-list pickpen-mobile" });
 		this.renderHistoryList();
 	}
 
@@ -271,7 +257,7 @@ class SyncHistoryModal extends Modal {
 			.onClick(() => void this.requestRestoreAll());
 		this.restoreAllButton.buttonEl.addClass("pickpen-sync-history-restore-all");
 		this.updateRestoreAllButton();
-		this.treeEl = this.mobileMainEl.createDiv({ cls: "pickpen-sync-tree is-mobile" });
+		this.treeEl = this.mobileMainEl.createDiv({ cls: "pickpen-sync-tree pickpen-mobile" });
 		this.renderTree();
 	}
 
@@ -281,12 +267,12 @@ class SyncHistoryModal extends Modal {
 		this.mobileMainEl.empty();
 		this.mobileMainEl.addClass("is-detail");
 		this.updateMobileBackButton();
-		this.actionsEl = this.mobileMainEl.createDiv({ cls: "pickpen-history-restore is-mobile" });
+		this.actionsEl = this.mobileMainEl.createDiv({ cls: "pickpen-history-restore pickpen-mobile" });
 		this.previewHeadEl = this.mobileMainEl.createDiv({
-			cls: "pickpen-history-preview-head is-mobile",
+			cls: "pickpen-history-preview-head pickpen-mobile",
 		});
 		this.previewBodyEl = this.mobileMainEl.createDiv({
-			cls: "pickpen-history-preview-body is-mobile markdown-preview-view",
+			cls: "pickpen-history-preview-body pickpen-mobile markdown-preview-view",
 		});
 		this.renderPreviewHead(change);
 		this.renderActions(change);

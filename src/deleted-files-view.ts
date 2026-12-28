@@ -47,6 +47,7 @@ export function installDeletedFilesFeature(plugin: PickpenPlugin): void {
 	plugin.addCommand({
 		id: "deleted-files",
 		name: "查看已删除的文件",
+		icon: "trash-2",
 		callback: () => {
 			if (!plugin.settings.accessToken || !plugin.settings.vaultId) {
 				new Notice("请先登录并绑定仓库");
@@ -94,7 +95,7 @@ class DeletedFilesModal extends Modal {
 		super(app);
 		this.plugin = plugin;
 		this.modalEl.classList.add("pickpen-history-modal", "pickpen-deleted-modal");
-		if (Platform.isMobile) this.modalEl.classList.add("is-mobile");
+		if (Platform.isMobile) this.modalEl.classList.add("pickpen-mobile");
 	}
 
 	async onOpen(): Promise<void> {
@@ -118,22 +119,16 @@ class DeletedFilesModal extends Modal {
 			this.mainEl = contentEl.createDiv({ cls: "pickpen-history-mobile-main" });
 			this.mountMobileList();
 		} else {
-			const header = contentEl.createDiv({ cls: "pickpen-history-header" });
-			header.createEl("h3", { text: "已删除的文件" });
-			new ButtonComponent(header)
-				.setButtonText("刷新")
-				.onClick(() => {
-					this.files = [];
-					this.pageToken = "";
-					void this.loadFiles(true);
-				});
+			this.setTitle("已删除的文件");
 			contentEl.createDiv({ cls: "pickpen-history-path", text: "删除时间倒序；仅含保留期内的记录" });
 			this.mainEl = contentEl.createDiv({ cls: "pickpen-history-split" });
 			const listPane = this.mainEl.createDiv({ cls: "pickpen-history-list-pane" });
 			this.listEl = listPane.createDiv({ cls: "pickpen-history-list" });
 			const previewPane = this.mainEl.createDiv({ cls: "pickpen-history-pane" });
-			this.previewHeadEl = previewPane.createDiv({ cls: "pickpen-history-preview-head" });
-			this.actionRowEl = previewPane.createDiv({ cls: "pickpen-history-restore" });
+			// 桌面端：删除信息/文件名与「恢复到原路径」同一行，按钮靠右
+			const previewHeader = previewPane.createDiv({ cls: "pickpen-deleted-preview-header" });
+			this.previewHeadEl = previewHeader.createDiv({ cls: "pickpen-history-preview-head" });
+			this.actionRowEl = previewHeader.createDiv({ cls: "pickpen-history-restore" });
 			this.previewBodyEl = previewPane.createDiv({ cls: "pickpen-history-preview-body markdown-preview-view" });
 			this.previewHeadEl.createDiv({ cls: "pickpen-vault-message", text: "选择左侧条目查看内容" });
 		}
@@ -153,7 +148,7 @@ class DeletedFilesModal extends Modal {
 	private mountMobileList(): void {
 		this.detailOpen = false;
 		this.mainEl.empty();
-		this.listEl = this.mainEl.createDiv({ cls: "pickpen-history-list is-mobile" });
+		this.listEl = this.mainEl.createDiv({ cls: "pickpen-history-list pickpen-mobile" });
 		if (this.files.length > 0) this.renderList();
 		else if (this.loading) this.renderLoading(this.listEl, "正在加载已删除的文件…");
 	}
@@ -165,11 +160,12 @@ class DeletedFilesModal extends Modal {
 		this.listEl = createDiv(); // 游离：renderList 的绘制目标不在 DOM 中
 		const actions = this.mainEl.createDiv({ cls: "pickpen-history-mobile-actions" });
 		new ButtonComponent(actions).setButtonText("返回列表").onClick(() => this.mountMobileList());
-		this.actionRowEl = this.mainEl.createDiv({ cls: "pickpen-history-restore is-mobile" });
+		// 恢复到原路径与「返回列表」同一行，靠右
+		this.actionRowEl = actions.createDiv({ cls: "pickpen-deleted-mobile-actions" });
 		this.renderMobileActions();
-		this.previewHeadEl = this.mainEl.createDiv({ cls: "pickpen-history-preview-head is-mobile" });
+		this.previewHeadEl = this.mainEl.createDiv({ cls: "pickpen-history-preview-head pickpen-mobile" });
 		this.previewBodyEl = this.mainEl.createDiv({
-			cls: "pickpen-history-preview-body is-mobile markdown-preview-view",
+			cls: "pickpen-history-preview-body pickpen-mobile markdown-preview-view",
 		});
 	}
 
@@ -397,7 +393,7 @@ class DeletedFilesModal extends Modal {
 
 	private renderDesktopActions(): void {
 		this.actionRowEl.empty();
-		this.actionRowEl.addClass("pickpen-history-desktop-actions");
+		this.actionRowEl.addClass("pickpen-history-desktop-actions", "pickpen-deleted-desktop-actions");
 		this.restoreButton = new ButtonComponent(this.actionRowEl)
 			.setButtonText("恢复到原路径")
 			.setDisabled(true)

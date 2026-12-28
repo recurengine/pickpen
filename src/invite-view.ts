@@ -129,7 +129,7 @@ class InviteesModal extends Modal {
 		super(plugin.app);
 		this.plugin = plugin;
 		this.modalEl.classList.add("pickpen-invite-modal");
-		if (Platform.isMobile) this.modalEl.classList.add("is-mobile");
+		if (Platform.isMobile) this.modalEl.classList.add("pickpen-mobile");
 	}
 
 	onOpen(): void {

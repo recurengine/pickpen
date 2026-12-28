@@ -3,7 +3,7 @@
 // → onLayoutReady：注册 vault 事件 → pending 检查 → 启动轮询 → requestRun({forceAudit:true})
 // 启动、切回前台、定时轮询、本地 dirty hint 都只请求运行同一个串行 Session。
 
-import { addIcon, apiVersion, FileSystemAdapter, getLanguage, Notice, Platform, Plugin, setIcon, setTooltip, TFile } from "obsidian";
+import { addIcon, apiVersion, FileSystemAdapter, getLanguage, Menu, Notice, Platform, Plugin, setIcon, TFile } from "obsidian";
 import { create } from "@bufbuild/protobuf";
 
 import pickpenIconSvg from "./assets/pickpen.svg";
@@ -14,7 +14,7 @@ import { createVaultKey, unwrapDek, wrapDekWithPassword, WrongPasswordError } fr
 import { vaultKeys } from "./crypto/vault-key-store";
 import { canEncodePath } from "./crypto/path-crypto";
 import { debugLog } from "./debug-log";
-import { installDeletedFilesFeature } from "./deleted-files-view";
+import { installDeletedFilesFeature, openDeletedFiles } from "./deleted-files-view";
 import { installGlobalCapture } from "./error-report/capture";
 import { errorReporter, reportError, reportMessage } from "./error-report/reporter";
 import type { QueuedReport } from "./error-report/types";
@@ -25,19 +25,20 @@ import { ManualSyncModal } from "./manual-sync-modal";
 import { planLegacyMigration, SessionStore, stripSessionKeys, vaultScopeKey } from "./session-store";
 import { RemoteClient, getClientOS, isSnapshotChanged } from "./remote-connect";
 import {
+	entryDotState,
 	isSyncRibbonMenuItem,
-	ribbonBadgeState,
 	ribbonLabel,
 	RIBBON_SYNC_ICON,
 	RIBBON_SYNC_TITLE,
-	updateRibbonBadge,
-	type RibbonBadgeState,
+	updateEntryDot,
+	updateEntryIcon,
+	type EntryDotState,
 } from "./ribbon-indicator";
 import { PickpenSettingTab } from "./settings";
 import { setupStage, SetupGuideModal, type SetupStage } from "./setup-guide";
 import { localDateKey, StorageLimitModal } from "./storage-limit-alert";
 import { syncResultMessage } from "./sync-result";
-import { installSyncHistoryFeature } from "./sync-history-view";
+import { installSyncHistoryFeature, openSyncHistory } from "./sync-history-view";
 import { evaluateVersionPolicy, shouldNotifyVersion, versionModalKey, type UpdateVerdict, type VersionModalMode } from "./version-check";
 import { VersionGateModal } from "./version-gate";
 import {
@@ -110,6 +111,7 @@ export default class PickpenPlugin extends Plugin {
 	// 不随 data.json 被 iCloud 同步；同步内核/UI 经内存镜像 settings 读取，此处仅做存取收口
 	sessionStore!: SessionStore;
 	private ribbonEl?: HTMLElement;
+	private statusBarEl?: HTMLElement;
 	private storageLimitModal: StorageLimitModal | null = null;
 	private guideModal: SetupGuideModal | null = null;
 	// 版本弹窗（强制/软提醒共用）与定时器：打开期间抑制引导/容量弹窗，卸载时放行关闭
@@ -336,27 +338,50 @@ export default class PickpenPlugin extends Plugin {
 		this.settingTab = new PickpenSettingTab(this.app, this);
 		this.addSettingTab(this.settingTab);
 
-		// ribbon 图标：同步状态提示；点击立即同步
-		this.ribbonEl = this.addRibbonIcon("refresh-cw", RIBBON_SYNC_TITLE, () => {
-			if (syncState.storageLimitExceeded) {
-				this.showStorageLimitAlert(true);
-				return;
-			}
-			this.onSyncButtonClick();
+		// 统一入口：桌面端按 Ribbon 显隐二选一挂载（开 → 左侧 Ribbon；关 → 状态栏右下角），
+		// 移动端只注册一个 Ribbon 项（旧版底部抽屉菜单里作为单条菜单项出现）。点击都打开同一套菜单。
+		this.ribbonEl = this.addRibbonIcon(PICKPEN_ICON_ID, RIBBON_SYNC_TITLE, (evt) => {
+			this.showEntryMenu(evt);
 		});
-		this.addRibbonIcon(PICKPEN_ICON_ID, "Pickpen Sync 设置", () => {
-			this.settingTab.openInSystemSettings();
-		});
-		syncState.onChange(() => this.updateRibbon());
+		this.ribbonEl.classList.add("pickpen-entry", "pickpen-ribbon-entry");
+		if (Platform.isDesktop) {
+			this.statusBarEl = this.addStatusBarItem();
+			this.statusBarEl.classList.add("pickpen-entry", "pickpen-statusbar-entry");
+			this.statusBarEl.setAttribute("aria-label", RIBBON_SYNC_TITLE);
+			this.registerDomEvent(this.statusBarEl, "click", (evt) => this.showEntryMenu(evt, true));
+			this.installRibbonVisibilityWatcher();
+		}
+		syncState.onChange(() => this.updateEntryIndicators());
 		if (Platform.isMobile) this.installMobileRibbonObserver();
-		this.updateRibbon();
+		this.updateEntryIndicators();
+
+		// 命令：打开菜单（移动端固定到底部导航栏的入口）
+		this.addCommand({
+			id: "open-menu",
+			name: "打开菜单",
+			icon: PICKPEN_ICON_ID,
+			callback: () => {
+				this.showEntryMenu();
+			},
+		});
 
 		// 命令：立即同步
 		this.addCommand({
 			id: "sync-now",
 			name: "立即同步",
+			icon: RIBBON_SYNC_ICON,
 			callback: () => {
 				this.onSyncButtonClick();
+			},
+		});
+
+		// 命令：打开设置页（命令面板可固定 / 设快捷键）
+		this.addCommand({
+			id: "open-settings",
+			name: "打开设置",
+			icon: "settings",
+			callback: () => {
+				this.settingTab.openInSystemSettings();
 			},
 		});
 
@@ -369,6 +394,7 @@ export default class PickpenPlugin extends Plugin {
 		// 同步历史：命令面板入口 + 设置「同步」区 [查看]
 		installSyncHistoryFeature(this);
 
+		this.ensureMobileNavbarEntry();
 		this.updateDebugHook();
 
 		// 启动时序：全部挂在 onLayoutReady 内
@@ -687,19 +713,17 @@ export default class PickpenPlugin extends Plugin {
 		if (file instanceof TFile) void this.app.workspace.getLeaf(false).openFile(file);
 	}
 
-	/** 设置变更（如自动同步开关）后刷新 Ribbon 与设置页状态卡文案 */
+	/** 设置变更（如自动同步开关）后刷新入口指示与设置页状态卡文案 */
 	refreshSyncUi(): void {
-		this.updateRibbon();
+		this.updateEntryIndicators();
 		syncState.update({});
 	}
 
-	private updateRibbon(): void {
-		if (!this.ribbonEl) return;
-		const storageLimitExceeded = syncState.storageLimitExceeded;
-		const badgeState = this.currentBadgeState();
-		const label = ribbonLabel({
+	/** 入口菜单顶部的当前状态文案（只放在菜单里，不再做悬停提示） */
+	private entryStatusLabel(): string {
+		return ribbonLabel({
 			stage: setupStage(this.settings),
-			storageLimitExceeded,
+			storageLimitExceeded: syncState.storageLimitExceeded,
 			pausedReason: syncState.pausedReason,
 			lastError: syncState.lastError,
 			blockedCount: syncState.blockedPaths.length,
@@ -709,33 +733,178 @@ export default class PickpenPlugin extends Plugin {
 			allSynced: syncState.allSynced,
 			autoSyncEnabled: this.settings.autoSync,
 		});
-		// 提示只走 aria-label（Obsidian 自绘提示读它，与原生 Ribbon 按钮同款：右侧 + 300ms 延迟）。
-		// 不要再写 title：那会额外弹出一个浏览器原生提示，鼠标悬停时两个提示叠在一起。
-		setTooltip(this.ribbonEl, label, { placement: "right", delay: 300 });
-		const icon = RIBBON_SYNC_ICON;
-		if (this.ribbonEl.dataset.pickpenIcon !== icon) {
-			setIcon(this.ribbonEl, icon);
-			this.ribbonEl.dataset.pickpenIcon = icon;
-		}
-		updateRibbonBadge(this.ribbonEl, badgeState);
-		this.ribbonEl.classList.toggle("pickpen-ribbon-storage-full", storageLimitExceeded);
-		this.ribbonEl.classList.toggle("pickpen-ribbon-has-badge", badgeState !== "none");
-		this.ribbonEl.classList.toggle("pickpen-ribbon-syncing", syncState.sessionRunning);
-		if (Platform.isMobile) this.updateMobileRibbonMenu(storageLimitExceeded);
 	}
 
-	/** 徽标状态优先级：容量超限 > 阻塞文件 > 普通本地待同步 */
-	private currentBadgeState(): RibbonBadgeState {
-		return ribbonBadgeState({
+	/** 打开统一入口菜单：Ribbon 图标 / 状态栏项 / 移动端「打开菜单」命令共用同一套条目 */
+	private showEntryMenu(evt?: MouseEvent | KeyboardEvent, fromStatusBar = false): void {
+		const menu = new Menu();
+		// 桌面端 macOS 默认走系统原生菜单：原生分支不支持向左上展开、也没有图标，
+		// 统一改用宿主内置 DOM 菜单以符合入口交互。
+		menu.setUseNativeMenu(false);
+		menu.addItem((item) => {
+			item
+				.setTitle("立即同步")
+				.setIcon(RIBBON_SYNC_ICON)
+				.onClick(() => this.onEntrySyncAction());
+		});
+		const statusLabel = this.entryStatusLabel();
+		if (statusLabel) {
+			menu.addItem((item) => {
+				const fragment = createFragment((el) => {
+					el.createSpan({ cls: "pickpen-entry-status", text: statusLabel });
+				});
+				item.setTitle(fragment).setIsLabel(true);
+			});
+		}
+		menu.addSeparator();
+		menu.addItem((item) => {
+			item
+				.setTitle("打开 Pickpen Sync 设置")
+				.setIcon("settings")
+				.onClick(() => {
+					this.settingTab.openInSystemSettings();
+				});
+		});
+		menu.addItem((item) => {
+			item
+				.setTitle("同步历史")
+				.setIcon("history")
+				.onClick(() => openSyncHistory(this.app, this));
+		});
+		menu.addItem((item) => {
+			item
+				.setTitle("已删除的文件")
+				.setIcon("trash-2")
+				.onClick(() => openDeletedFiles(this.app, this));
+		});
+		if (evt && "clientX" in evt) {
+			if (fromStatusBar && this.statusBarEl) {
+				// 状态栏入口在右下角：以入口右上角为锚点，菜单向左上方展开（宿主默认会向右下展开）
+				const rect = this.statusBarEl.getBoundingClientRect();
+				menu.showAtPosition(
+					{ x: Math.round(rect.right), y: Math.round(rect.top), left: true },
+					this.statusBarEl.ownerDocument ?? undefined,
+				);
+			} else {
+				menu.showAtMouseEvent(evt);
+			}
+		} else {
+			menu.showAtPosition({ x: Math.round(window.innerWidth / 2), y: Math.round(window.innerHeight / 2) });
+		}
+	}
+
+	/** 入口菜单「立即同步」：容量已满先处理容量，其余走原有同步按钮逻辑 */
+	private onEntrySyncAction(): void {
+		if (syncState.storageLimitExceeded) {
+			this.showStorageLimitAlert(true);
+			return;
+		}
+		this.onSyncButtonClick();
+	}
+
+	/** 当前入口圆点状态：容量已满 > 未完成配置 > 阻塞 > 同步中 > 待同步 > 已全部同步 */
+	private currentEntryDotState(): EntryDotState {
+		return entryDotState({
 			storageLimitExceeded: syncState.storageLimitExceeded,
-			pendingCount: syncState.pendingCount,
+			configured: setupStage(this.settings) === null,
 			blockedCount: syncState.blockedPaths.length,
+			running: syncState.sessionRunning,
+			pendingCount: syncState.pendingCount,
 		});
 	}
 
+	/** 生成入口图标节点（独立容器里用宿主 setIcon 渲染，避免它只替换首个子节点影响圆点）。 */
+	private createEntryIcon(icon: string): Element | null {
+		const holder = createDiv();
+		setIcon(holder, icon);
+		return holder.firstElementChild;
+	}
+
 	/**
-	 * Obsidian 移动端不会显示 addRibbonIcon 返回的节点，而是在底部抽屉中按初始配置
-	 * 动态生成 menu-item。监听菜单创建并把当前容量状态同步到真正可见的图标节点。
+	 * 移动端原生界面没有 Ribbon 菜单按钮：首次启动时把统一入口命令固定到底部导航栏，
+	 * 之后尊重用户在 设置 → 界面 → 导航 里的增删（一次性标记存在 data.json）。
+	 */
+	private ensureMobileNavbarEntry(): void {
+		if (!Platform.isMobile || this.settings.mobileNavAutoPinDone) return;
+		const nativeApp = this.app as unknown as { hasNativeNavbar?: () => boolean };
+		let hasNativeNavbar = false;
+		try {
+			hasNativeNavbar = typeof nativeApp.hasNativeNavbar === "function" && nativeApp.hasNativeNavbar();
+		} catch {
+			// 宿主版本无此能力（未启用原生界面）时不处理
+		}
+		if (!hasNativeNavbar) return;
+		const vault = this.app.vault as unknown as {
+			getConfig?: (key: string) => unknown;
+			setConfig?: (key: string, value: unknown) => void;
+		};
+		if (typeof vault.getConfig !== "function" || typeof vault.setConfig !== "function") return;
+		const commandId = "pickpen:open-menu";
+		const raw = vault.getConfig("mobileNavbarCommands");
+		const current = Array.isArray(raw) ? raw.filter((item): item is string => typeof item === "string") : [];
+		if (!current.includes(commandId)) {
+			vault.setConfig("mobileNavbarCommands", [...current, commandId]);
+		}
+		this.settings.mobileNavAutoPinDone = true;
+		// 不阻塞启动：移动端 saveSettings 可能因原生桥回包丢失而挂起
+		void this.saveSettings().catch((err) => {
+			debugLog.warn(`[pickpen] 移动端导航入口固定标记落盘失败：${err instanceof Error ? err.message : String(err)}`);
+		});
+	}
+
+	/** 刷新所有入口（Ribbon 图标 / 状态栏项 / 移动端旧版抽屉菜单项）：静止用 Pickpen 图标，
+	 *  同步中换成旋转的同步图标；圆点按当前状态着色。 */
+	private updateEntryIndicators(): void {
+		const syncing = syncState.sessionRunning;
+		const dotState = this.currentEntryDotState();
+		const icon = syncing ? RIBBON_SYNC_ICON : PICKPEN_ICON_ID;
+		for (const el of [this.ribbonEl, this.statusBarEl]) {
+			if (!el) continue;
+			updateEntryIcon(el, icon, (id) => this.createEntryIcon(id));
+			updateEntryDot(el, dotState);
+			el.classList.toggle("pickpen-entry-syncing", syncing);
+		}
+		if (Platform.isMobile) this.updateMobileRibbonMenu();
+	}
+
+	/** 桌面 Ribbon 是否对用户可见：读宿主 showRibbon 配置，读不到时退回图标元素是否渲染。 */
+	private isRibbonVisible(): boolean {
+		const vault = this.app.vault as unknown as { getConfig?: (key: string) => unknown };
+		try {
+			const show = vault.getConfig?.("showRibbon");
+			if (typeof show === "boolean") return show;
+		} catch {
+			// 配置接口缺失时用 DOM 判定兜底
+		}
+		return document.body.classList.contains("show-ribbon") && !!this.ribbonEl && this.ribbonEl.offsetWidth > 0;
+	}
+
+	/** 入口挂载位置：Ribbon 开着 → 只显示 Ribbon 图标；Ribbon 关着（默认）→ 只显示状态栏项。 */
+	private updateEntryPlacement(): void {
+		if (!this.statusBarEl) return;
+		const ribbonVisible = this.isRibbonVisible();
+		this.statusBarEl.classList.toggle("pickpen-entry-hidden", ribbonVisible);
+		this.ribbonEl?.classList.toggle("pickpen-entry-hidden", !ribbonVisible);
+	}
+
+	/** 监听 Ribbon 显隐切换（设置 / 右键隐藏 / 命令）：工作区事件 + body / Ribbon 容器属性变化。 */
+	private installRibbonVisibilityWatcher(): void {
+		if (!this.statusBarEl) return;
+		const sync = () => this.updateEntryPlacement();
+		this.registerEvent(this.app.workspace.on("layout-change", sync));
+		this.registerEvent(this.app.workspace.on("css-change", sync));
+		this.registerEvent(this.app.workspace.on("resize", sync));
+		const observer = new MutationObserver(sync);
+		observer.observe(document.body, { attributes: true, attributeFilter: ["class", "style"] });
+		const ribbonRoot = this.ribbonEl?.closest<HTMLElement>(".workspace-ribbon") ?? this.ribbonEl?.parentElement;
+		if (ribbonRoot) observer.observe(ribbonRoot, { attributes: true, attributeFilter: ["class", "style"] });
+		this.register(() => observer.disconnect());
+		sync();
+	}
+
+	/**
+	 * 旧版移动端不会显示 addRibbonIcon 返回的节点，而是在底部抽屉中按初始配置
+	 * 动态生成 menu-item。监听菜单创建并把当前图标与圆点状态同步到真正可见的菜单项。
 	 */
 	private installMobileRibbonObserver(): void {
 		const observer = new MutationObserver((mutations) => {
@@ -750,31 +919,26 @@ export default class PickpenPlugin extends Plugin {
 					for (const item of added.querySelectorAll<HTMLElement>(".menu-item")) menuItems.add(item);
 				}
 			}
-			this.updateMobileRibbonMenu(syncState.storageLimitExceeded, menuItems);
+			this.updateMobileRibbonMenu(menuItems);
 		});
 		observer.observe(document.body, { childList: true, subtree: true });
 		this.register(() => observer.disconnect());
 	}
 
 	private updateMobileRibbonMenu(
-		storageLimitExceeded: boolean,
 		items: Iterable<HTMLElement> = document.querySelectorAll<HTMLElement>(".menu-item"),
 	): void {
-		const badgeState = this.currentBadgeState();
 		const syncing = syncState.sessionRunning;
+		const dotState = this.currentEntryDotState();
+		const icon = syncing ? RIBBON_SYNC_ICON : PICKPEN_ICON_ID;
 		for (const item of items) {
 			if (!isSyncRibbonMenuItem(item)) continue;
 			const iconEl = item.querySelector<HTMLElement>(".menu-item-icon");
 			if (!iconEl) continue;
-			const icon = RIBBON_SYNC_ICON;
-			if (iconEl.dataset.pickpenIcon !== icon) {
-				setIcon(iconEl, icon);
-				iconEl.dataset.pickpenIcon = icon;
-			}
-			updateRibbonBadge(iconEl, badgeState);
-			item.classList.toggle("pickpen-mobile-ribbon-storage-full", storageLimitExceeded);
-			item.classList.toggle("pickpen-mobile-ribbon-has-badge", badgeState !== "none");
-			item.classList.toggle("pickpen-mobile-ribbon-syncing", syncing);
+			updateEntryIcon(iconEl, icon, (id) => this.createEntryIcon(id));
+			updateEntryDot(iconEl, dotState);
+			iconEl.classList.toggle("pickpen-entry-syncing", syncing);
+			item.classList.add("pickpen-mobile-ribbon-entry");
 		}
 	}
 

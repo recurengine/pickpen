@@ -1,35 +1,54 @@
-// Ribbon 状态渲染：容量已满/阻塞/本地待同步的真实 DOM 徽标（兼容移动端）。
+// 统一入口的状态渲染：圆点（已同步/同步中/待同步/阻塞/容量已满/未完成配置）与菜单文案。
 
 import type { SetupStage } from "./setup-guide";
 
 export const RIBBON_SYNC_ICON = "refresh-cw";
 export const RIBBON_SYNC_TITLE = "Pickpen Sync";
 
-/** 徽标语义：容量超限 > 有阻塞文件 > 有本地待同步改动 */
-export type RibbonBadgeState = "none" | "pending" | "blocked" | "storage";
+/** 统一入口（Ribbon 图标 / 状态栏项 / 移动端菜单项）的圆点状态 */
+export type EntryDotState = "synced" | "syncing" | "pending" | "blocked" | "storage" | "loggedout";
 
-export function ribbonBadgeState(input: {
+/** 圆点优先级：容量已满 > 未完成配置 > 阻塞 > 同步中 > 待同步 > 已全部同步 */
+export function entryDotState(input: {
 	storageLimitExceeded: boolean;
-	pendingCount: number;
+	configured: boolean;
 	blockedCount: number;
-}): RibbonBadgeState {
+	running: boolean;
+	pendingCount: number;
+}): EntryDotState {
 	if (input.storageLimitExceeded) return "storage";
+	if (!input.configured) return "loggedout";
 	if (input.blockedCount > 0) return "blocked";
+	if (input.running) return "syncing";
 	if (input.pendingCount > 0) return "pending";
-	return "none";
+	return "synced";
 }
 
-/** 幂等同步真实徽标节点；不使用 ::after，避免移动端 Ribbon 丢失伪元素。
- *  颜色由 data-state 决定：pending 主题色 / blocked 黄色 / storage 红色。 */
-export function updateRibbonBadge(ribbonEl: HTMLElement, state: RibbonBadgeState): void {
-	const badge = ribbonEl.querySelector<HTMLElement>(".pickpen-ribbon-badge");
-	if (state === "none") {
-		badge?.remove();
-		return;
-	}
-	const target = badge ?? ribbonEl.createSpan({ cls: "pickpen-ribbon-badge" });
-	target.setAttribute("aria-hidden", "true");
-	target.setAttribute("data-state", state);
+/**
+ * 幂等渲染入口图标。宿主的 setIcon 只移除容器首个子节点再追加新图标，
+ * 圆点排在后面时会挡住旧图标的清理，切换图标时出现两个图标并存；
+ * 这里先清掉全部旧图标，再把新图标插到圆点之前。
+ */
+export function updateEntryIcon(
+	container: HTMLElement,
+	icon: string,
+	createIcon: (icon: string) => Element | null,
+): void {
+	const children = Array.from(container.children);
+	const dot = children.find((child) => child.classList.contains("pickpen-entry-dot")) ?? null;
+	const icons = children.filter((child) => child !== dot);
+	if (icons.length === 1 && icons[0].classList.contains(icon)) return;
+	for (const child of icons) child.remove();
+	const next = createIcon(icon);
+	if (next) container.insertBefore(next, dot);
+}
+
+/** 幂等渲染入口圆点：容器记录 data-pickpen-dot 供 CSS 着色（按状态给圆点上色）。 */
+export function updateEntryDot(container: HTMLElement, state: EntryDotState): void {
+	container.dataset.pickpenDot = state;
+	if (container.querySelector(".pickpen-entry-dot")) return;
+	const dot = container.createSpan({ cls: "pickpen-entry-dot" });
+	dot.setAttribute("aria-hidden", "true");
 }
 
 /** 移动端把 Ribbon 动态复制为 menu-item，只能用受控标题定位对应菜单项。 */
@@ -53,11 +72,11 @@ export interface RibbonLabelInput {
 	autoSyncEnabled: boolean;
 }
 
-// ribbonLabel 悬停与无障碍文案（纯函数）。
+// ribbonLabel 入口菜单顶部状态文案（纯函数）。
 // 未配置时同步并未在运行，绝不能显示「已全部同步」；未配置提示优先于暂停/错误，
 // 与设置页状态卡片判定一致；存储已满排最前，因为点击 Ribbon 就是先处理容量。
 // 「最后同步」是补充信息，最后追加且不参与「有无状态文案」的判定——否则它会顶掉
-// 完成态的「已全部同步」，让悬停只剩一个时间戳。
+// 完成态的「已全部同步」，让菜单只剩一个时间戳。
 export function ribbonLabel(input: RibbonLabelInput): string {
 	const parts: string[] = [];
 	if (input.storageLimitExceeded) {
@@ -77,5 +96,5 @@ export function ribbonLabel(input: RibbonLabelInput): string {
 	if (input.lastSyncAt) {
 		parts.push(`最后同步 ${new Date(input.lastSyncAt).toLocaleTimeString("zh-CN", { hour12: false })}`);
 	}
-	return parts.length > 0 ? `Pickpen Sync：${parts.join(" ｜ ")}` : "Pickpen Sync";
+	return parts.join(" ｜ ");
 }

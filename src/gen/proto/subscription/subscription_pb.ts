@@ -18,7 +18,7 @@ export const file_subscription_subscription: GenFile = /*@__PURE__*/
  */
 export type Plan = Message<"subscription.Plan"> & {
   /**
-   * 稳定档位标识，当前为 free、pro 或 max。
+   * 稳定档位标识，当前为 free、pro、max 或 ultra。
    *
    * @generated from field: string id = 1;
    */
@@ -492,7 +492,7 @@ export const ListSubscriptionsReplySchema: GenMessage<ListSubscriptionsReply> = 
  */
 export type CreateOrderRequest = Message<"subscription.CreateOrderRequest"> & {
   /**
-   * 稳定档位标识，当前为 pro 或 max。
+   * 稳定档位标识，当前为 pro、max 或 ultra。
    *
    * @generated from field: string plan_id = 1;
    */
