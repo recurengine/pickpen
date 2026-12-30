@@ -47,7 +47,7 @@ export interface LocalScanContext {
 	rehashAll?: boolean;
 	/** 选择性同步过滤（排除清单 + 类型/配置分类）；扫描与对账必须共用同一实例 */
 	filter: SyncFilter;
-	/** 大小写不敏感平台（Platform.isDesktopApp 为 false 或运行时探测） */
+	/** 大小写不敏感文件系统（桌面 Windows/macOS 与移动端；由调用方按平台判定） */
 	caseInsensitive: boolean;
 	/** 桌面/移动端并发参数（spec §10.1） */
 	isMobile: boolean;

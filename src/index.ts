@@ -64,6 +64,7 @@ import {
 } from "./vault-manager";
 import { BaseStore } from "./sync/base-store";
 import { LocalHint } from "./sync/local-hint";
+import { currentCaseInsensitiveFs } from "./sync/local-platform";
 import { LocalSnapshotBuilder } from "./sync/local-snapshot";
 import { PendingStore } from "./sync/pending-store";
 import { Poller } from "./sync/poller";
@@ -287,7 +288,7 @@ export default class PickpenPlugin extends Plugin {
 			remote: this.remote,
 			pluginDir: this.manifest.dir ?? "",
 			pluginId: this.manifest.id,
-			caseInsensitive: Platform.isMobileApp, // 移动端文件系统按大小写不敏感处理
+			caseInsensitive: currentCaseInsensitiveFs(), // 大小写不敏感文件系统：桌面 Windows/macOS 与移动端
 			// 加密仓库未解锁时不能读盘算哈希：本轮整体不运行，并提示用户解锁
 			preflight: (interactive) => this.ensureVaultUnlocked(interactive),
 			initialStorageLimitExceeded: this.sessionStore.storageLimitAlertActive,

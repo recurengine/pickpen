@@ -3,6 +3,7 @@
 
 export const Platform = {
 	isMobile: false,
+	isMobileApp: false,
 	isDesktopApp: true,
 	isIosApp: false,
 	isAndroidApp: false,
@@ -18,7 +19,7 @@ export function setPlatform(patch: Partial<typeof Platform>): void {
 
 /** 恢复桌面端默认值 */
 export function resetPlatform(): void {
-	setPlatform({ isMobile: false, isDesktopApp: true, isIosApp: false, isAndroidApp: false });
+	setPlatform({ isMobile: false, isMobileApp: false, isDesktopApp: true, isIosApp: false, isAndroidApp: false });
 }
 
 export function normalizePath(path: string): string {

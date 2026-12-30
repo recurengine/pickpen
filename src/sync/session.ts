@@ -49,6 +49,9 @@ const FILE_ID_MOVED_SUPPRESS_AFTER = 2;
 /** 本地写入被系统拒绝后的自动重试间隔；手动同步不受此限制 */
 const APPLY_RETRY_BACKOFF_MS = 60_000;
 
+/** 同一路径在 apply 阶段连续被跳过达此值 → 暂缓该路径并退避重试（防无限紧循环空转） */
+const APPLY_SKIP_SUPPRESS_AFTER = 3;
+
 /** 同一路径在同步期间被改动连续达此值 → 暂缓该文件（其他文件照常同步） */
 const UPLOAD_RACE_SUPPRESS_AFTER = 3;
 
@@ -235,6 +238,12 @@ export class ReconcileSession {
 	private kindConflictDetails: BlockedPathInfo[] = [];
 	/** apply 阶段被系统拒绝写入的路径：UI 展示为未同步，planner 本轮不再为它生成动作 */
 	private readonly applyBlockedPaths = new Map<string, BlockedPathInfo>();
+	/** 路径 → apply 阶段连续被跳过的次数：同路径连续命中才累计，成功应用即清零 */
+	private readonly applySkipStreaks = new Map<string, number>();
+	/** apply 阶段连续被跳过的路径（目标路径本地已有不同内容等，扫描口径看不到）：
+	 *  暂缓并退避重试，planner 本轮不再为它生成动作。否则「跳过 → 立即标脏 → 下一轮再下载再跳过」
+	 *  会打成每轮 0.3s 的死循环 */
+	private readonly applySkippedPaths = new Map<string, BlockedPathInfo>();
 	/** 同一会话同一 errno 只上报一次，避免 recover/sync 双报与每轮重复 */
 	private readonly reportedApplyErrnos = new Set<string>();
 	/** 退避到该时间前不再自动重试；手动同步（interactive）仍会立即重试 */
@@ -352,6 +361,8 @@ export class ReconcileSession {
 		this.manualSegment = true;
 		this.pendingManualMessage = normalizeCommitMessage(message);
 		this.manualCommitted = false;
+		// 用户主动同步：立即解除 apply 跳过的暂缓，不等退避定时器（与写入被拒的手动轮同语义）
+		this.releaseApplySkipped();
 		// 关闭自动同步时手动轮次强制完整审计，覆盖 Obsidian 关闭期间/后台未扫描的改动
 		if (!this.autoSyncEnabled()) this.forceAudit = true;
 		const idle = new Promise<void>((resolve) => this.idleWaiters.push(resolve));
@@ -394,6 +405,7 @@ export class ReconcileSession {
 				...this.caseConflictPaths,
 				...this.kindConflictPaths,
 				...this.applyBlockedPaths.keys(),
+				...this.applySkippedPaths.keys(),
 			]),
 		];
 	}
@@ -408,6 +420,8 @@ export class ReconcileSession {
 		this.blockedPaths = [];
 		this.localBlockedDetails = [];
 		this.clearApplyBlocked();
+		this.applySkipStreaks.clear();
+		this.applySkippedPaths.clear();
 		this.oversizedRemotePaths = [];
 		this.platformBlockedPaths = [];
 		this.platformBlockedDetails = [];
@@ -548,6 +562,7 @@ export class ReconcileSession {
 			[
 				...this.localBlockedDetails,
 				...this.applyBlockedPaths.values(),
+				...this.applySkippedPaths.values(),
 				...this.platformBlockedDetails,
 				...this.kindConflictDetails,
 				...this.caseConflictDetails,
@@ -636,8 +651,49 @@ export class ReconcileSession {
 		const delay = Math.max(50, this.applyRetryNotBefore - Date.now());
 		this.applyRetryTimer = window.setTimeout(() => {
 			this.applyRetryTimer = null;
-			if (!this.disposed) this.requestRun();
+			if (this.disposed) return;
+			this.releaseApplySkipped();
+			this.requestRun();
 		}, delay);
+	}
+
+	/** 退避到期：解除 apply-skip 暂缓，把路径放回 dirty 交给下一轮重新对账（再次被跳过会重新计次） */
+	private releaseApplySkipped(): void {
+		if (this.applySkippedPaths.size === 0) return;
+		for (const path of this.applySkippedPaths.keys()) this.nextDirtyPaths.add(path);
+		this.applySkippedPaths.clear();
+		this.applySkipStreaks.clear();
+	}
+
+	/**
+	 * apply 阶段跳过收尾：瞬时跳过（竞态/用户期间改动）标脏后下一轮重排；
+	 * 同一路径连续被跳过达阈值，说明本地状态与扫描口径不一致（如大小写或索引不一致），
+	 * 再重排只会空转成紧循环——转为暂缓并退避重试（与写入被系统拒绝同一退避语义）。
+	 */
+	private settleApplySkipped(skipped: readonly string[], applied: readonly string[]): void {
+		const skippedSet = new Set(skipped);
+		for (const path of applied) {
+			if (skippedSet.has(path)) continue;
+			this.applySkipStreaks.delete(path);
+			this.applySkippedPaths.delete(path);
+		}
+		let transitioned = false;
+		for (const path of skipped) {
+			const attempts = (this.applySkipStreaks.get(path) ?? 0) + 1;
+			if (attempts < APPLY_SKIP_SUPPRESS_AFTER) {
+				this.applySkipStreaks.set(path, attempts);
+				this.nextDirtyPaths.add(path);
+				continue;
+			}
+			this.applySkipStreaks.delete(path);
+			this.applySkippedPaths.set(path, { path, reason: "write_skipped" });
+			transitioned = true;
+			// 仅本地日志：方便从用户调试日志定位具体路径，不上报、不进错误消息
+			debugLog.warn(`[pickpen] ${path} 连续 ${attempts} 轮在应用阶段被跳过，暂缓并稍后自动重试`);
+		}
+		if (!transitioned) return;
+		this.applyRetryNotBefore = Math.max(this.applyRetryNotBefore, Date.now() + APPLY_RETRY_BACKOFF_MS);
+		this.scheduleApplyRetry();
 	}
 
 	private clearApplyRetryTimer(): void {
@@ -878,8 +934,8 @@ export class ReconcileSession {
 
 	/**
 	 * 计算仅大小写不同 / 文件目录 kind 冲突的路径（含后代）。
-	 * - 移动端文件系统按大小写不敏感处理：远端/本地任一侧存在大小写变体时，写盘可能被系统
-	 *   按同一路径解析（静默合并），或在部分存储上直接抛 FILE_NOTCREATED。
+	 * - 大小写不敏感文件系统（桌面 Windows/macOS 与移动端）：远端/本地任一侧存在大小写变体时，
+	 *   写盘会被系统按同一路径解析（静默合并，或大小写不敏感搜索下永远查不到该索引项）。
 	 * - 本地是文件、远端是目录时，planner 会生成「在文件下建子路径」的 write；本地是目录、
 	 *   远端是文件时会覆盖目录。两者都会中止整轮 apply。
 	 * 只有出现在 L/R 的路径会进入展示与 planner 阻塞；被排除的本地路径只参与检测。
@@ -1194,6 +1250,7 @@ export class ReconcileSession {
 				...this.caseConflictPaths,
 				...this.kindConflictPaths,
 				...this.applyBlockedPaths.keys(),
+				...this.applySkippedPaths.keys(),
 			]),
 		].filter((p) => !isExternalPath(p));
 		const planResult = plan({
@@ -1503,9 +1560,11 @@ export class ReconcileSession {
 			isMobile: Platform.isMobile,
 			maxFileSizeBytes,
 			yieldControl: yc,
-			onSkipped: (p) => this.nextDirtyPaths.add(p),
 		});
-		for (const p of skipped) this.nextDirtyPaths.add(p);
+		this.settleApplySkipped(skipped, [
+			...planResult.apply_actions.map((a) => a.path),
+			...planResult.conflict_copies.flatMap((c) => [c.path, c.source_path]),
+		]);
 		// 写盘的配置路径必须标脏重扫：配置目录不在 vault 索引里，写盘不产生任何 vault 事件，
 		// 内存快照会一直留着写盘前的旧内容。对账据此产出「内容已不是磁盘那份」的 put，
 		// 提交前复验必然失败 → 整轮（含同轮其它文件的改动）被放弃，用户看到「无变化」而改动传不出去。

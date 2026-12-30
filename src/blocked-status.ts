@@ -18,6 +18,7 @@ const REASON_ORDER: readonly BlockedReason[] = [
 	"remote_oversized",
 	"local_changing",
 	"write_failed",
+	"write_skipped",
 ];
 
 /** 折叠时的归类短语（比单文件短语短，便于一行放下） */
@@ -31,6 +32,7 @@ const GROUP_LABELS: Record<BlockedReason, string> = {
 	remote_oversized: "云端存量文件超限",
 	local_changing: "本地文件仍在修改",
 	write_failed: "本地文件被占用或只读",
+	write_skipped: "本地同路径已有其他内容",
 };
 
 export interface BlockedFile {
@@ -79,6 +81,8 @@ export function blockedReasonLabel(reason: BlockedReason, maxFileSizeBytes: numb
 			return "同步期间本地文件持续变化，稍后自动重试";
 		case "write_failed":
 			return "本地文件被占用或只读，稍后自动重试";
+		case "write_skipped":
+			return "本地已有同名文件且内容不同，稍后自动重试";
 	}
 }
 

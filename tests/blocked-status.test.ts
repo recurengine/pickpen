@@ -45,6 +45,7 @@ describe("未同步文件文案", () => {
 		);
 		expect(blockedReasonLabel("local_changing", 30 * MB)).toBe("同步期间本地文件持续变化，稍后自动重试");
 		expect(blockedReasonLabel("write_failed", 30 * MB)).toBe("本地文件被占用或只读，稍后自动重试");
+		expect(blockedReasonLabel("write_skipped", 30 * MB)).toBe("本地已有同名文件且内容不同，稍后自动重试");
 	});
 
 	it("上限未知时不编造数值", () => {
