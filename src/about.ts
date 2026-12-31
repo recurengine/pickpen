@@ -15,6 +15,24 @@ import { shouldNotifyVersion } from "./version-check";
 const SUPPORT_EMAIL = "pickpen@rrecurengine.com";
 const WECHAT_QR_URL = "https://rrecurengine.com/images/pickpen-contact.jpg"; // 912×1354 竖图，CSS 自适应缩略
 const FEEDBACK_TOPIC = "Pickpen Sync 反馈";
+/** 反馈邮件附带的调试日志上限：条数 + 总字符双限（保住尾部），避免超系统 mailto body 长度 */
+const DEBUG_TAIL_ENTRIES = 80;
+const DEBUG_TAIL_MAX_CHARS = 3000;
+
+/** 反馈邮件附带的最近调试日志行（由近到远收集、返回按时间正序；超限即停，保住最近的尾部） */
+export function recentDebugLogTail(): string[] {
+	const lines: string[] = [];
+	let chars = 0;
+	const dump = debugLog.dump();
+	for (let i = dump.length - 1; i >= 0 && lines.length < DEBUG_TAIL_ENTRIES; i--) {
+		const e = dump[i];
+		const line = `${e.time} [${e.level.toUpperCase()}] ${e.message}`;
+		if (chars + line.length + 1 > DEBUG_TAIL_MAX_CHARS) break;
+		lines.push(line);
+		chars += line.length + 1;
+	}
+	return lines.reverse();
+}
 
 // buildContext 收集诊断上下文，拼进反馈邮件正文（帮用户省去手抄排查信息）
 function buildContext(plugin: PickpenPlugin): string {
@@ -32,11 +50,12 @@ function buildContext(plugin: PickpenPlugin): string {
 	if (syncState.lastError) st.push(`错误：${syncState.lastError}`);
 	if (syncState.lastSyncAt) st.push(`最后同步：${new Date(syncState.lastSyncAt).toLocaleString("zh-CN", { hour12: false })}`);
 	if (st.length) lines.push(`同步状态：${st.join("；")}`);
-	const tail = plugin.settings.debugLog ? debugLog.dump().slice(-80) : [];
-	if (tail.length) {
+	// 附带最近调试日志：prod 默认在内存记录；dev/test 未开开关时缓冲区为空，自然不带
+	const tailLines = recentDebugLogTail();
+	if (tailLines.length) {
 		lines.push("");
 		lines.push("---- 最近调试日志 ----");
-		for (const e of tail) lines.push(`${e.time} [${e.level.toUpperCase()}] ${e.message}`);
+		for (const line of tailLines) lines.push(line);
 	}
 	lines.push("");
 	lines.push("---- 请在此补充问题描述 ----");
@@ -89,12 +108,12 @@ export function renderAboutAndFeedback(containerEl: HTMLElement, plugin: Pickpen
 	});
 
 	// 邮件反馈：自动附带诊断上下文。正式渠道包不提供调试日志开关（见 settings.ts 诊断区），
-	// 文案不再提示附带日志——否则用户找不到该开关
+	// 但默认在内存记录最近日志并随反馈邮件附带；草稿发送前用户可自行检查或删除
 	new Setting(root)
 		.setName("意见反馈")
 		.setDesc(
 			process.env.PICKPEN_ENV === "prod"
-				? "反馈问题或建议。点击会在本地生成邮件草稿并附带版本、账号和设备信息，发送前可自行检查或删除。"
+				? "反馈问题或建议。点击会在本地生成邮件草稿并附带版本、账号、设备信息与最近调试日志，发送前可自行检查或删除。"
 				: "反馈问题或建议。点击会在本地生成邮件草稿并附带版本、账号和设备信息；仅在调试日志已开启时附带日志，发送前可自行检查或删除。",
 		)
 		.addButton((btn) =>

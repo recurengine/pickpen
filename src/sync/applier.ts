@@ -32,6 +32,15 @@ export interface ApplyBusyFailure {
 	errno: string;
 }
 
+/** rmdir 被跳过的原因明细（本地日志 + 异常上报聚合用；路径只进本地日志，不随上报发送） */
+export interface DirRemoveSkipDetail {
+	path: string;
+	reason: "not_empty" | "list_failed" | "rmdir_failed";
+	files?: number;
+	folders?: number;
+	errno?: string;
+}
+
 /**
  * 本轮有文件因系统拒绝写入而未能落地：其他动作已经执行完，失败动作保留在 pending 中。
  * message 只含 errno，不采集用户路径。
@@ -197,6 +206,8 @@ export class Applier {
 		maxFileSizeBytes?: number;
 		yieldControl?: YieldControl;
 		onSkipped?: (path: string) => void;
+		/** rmdir 被跳过时的原因明细（非空 / list 失败 / rmdir 失败） */
+		onDirRemoveSkipped?: (detail: DirRemoveSkipDetail) => void;
 		onProgress?: ProgressCallback;
 	}): Promise<string[]> {
 		const { actions, conflicts, expectedHashes, expectedRevision, expectedRootHash, tmpDir } = args;
@@ -299,15 +310,51 @@ export class Applier {
 					// Obsidian 1.13 的 adapter.rmdir(path, false) 对空目录也报 EISDIR（内部走 rm），
 					// 须先确认目录为空再用 recursive 删除；非空说明期间有新内容，跳过
 					if (!(await this.app.vault.adapter.exists(action.path))) continue; // 幂等成功
+					let listing: { files: string[]; folders: string[] };
 					try {
-						const listing = await this.app.vault.adapter.list(action.path);
-						if (listing.files.length === 0 && listing.folders.length === 0) {
-							await this.app.vault.adapter.rmdir(action.path, true);
-						} else {
-							skipped.add(action.path);
-						}
-					} catch {
+						listing = await this.app.vault.adapter.list(action.path);
+					} catch (err) {
 						skipped.add(action.path);
+						const errno = writeErrnoOf(err);
+						// 仅本地日志：路径明细只进用户调试日志，上报只带计数与 errno
+						debugLog.warn(
+							`[pickpen] 删除目录 ${action.path} 跳过：枚举失败（${errno || (err as Error)?.message || String(err)}）`,
+						);
+						args.onDirRemoveSkipped?.({
+							path: action.path,
+							reason: "list_failed",
+							errno: errno || undefined,
+						});
+						continue;
+					}
+					if (listing.files.length > 0 || listing.folders.length > 0) {
+						skipped.add(action.path);
+						debugLog.warn(
+							`[pickpen] 删除目录 ${action.path} 跳过：非空（文件 ${listing.files.length} 个，子目录 ${listing.folders.length} 个）`,
+						);
+						args.onDirRemoveSkipped?.({
+							path: action.path,
+							reason: "not_empty",
+							files: listing.files.length,
+							folders: listing.folders.length,
+						});
+						continue;
+					}
+					try {
+						await this.app.vault.adapter.rmdir(action.path, true);
+					} catch (err) {
+						// 并发删除/移动导致路径已不存在：删除意图已达成，按幂等成功处理
+						if (isMissingPathError(err)) continue;
+						skipped.add(action.path);
+						const errno = writeErrnoOf(err);
+						debugLog.warn(
+							`[pickpen] 删除目录 ${action.path} 跳过：删除失败（${errno || (err as Error)?.message || String(err)}）`,
+						);
+						args.onDirRemoveSkipped?.({
+							path: action.path,
+							reason: "rmdir_failed",
+							errno: errno || undefined,
+						});
 					}
 					continue;
 				}

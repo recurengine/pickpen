@@ -50,6 +50,14 @@ export interface ErrorExtra {
 	fsErrno?: string;
 	/** 本轮被系统拒绝写入的文件数（只记数量，不记路径） */
 	applyFailedCount?: number;
+	/** 本轮目录删除被跳过的数量（只记数量，不记路径） */
+	dirSkipCount?: number;
+	/** 其中因目录非空被跳过的数量 */
+	dirSkipNonEmptyCount?: number;
+	/** 其中因适配器 list/rmdir 失败被跳过的数量 */
+	dirSkipFailedCount?: number;
+	/** 适配器失败的错误码（多个用 / 连接） */
+	dirSkipErrno?: string;
 }
 
 export interface QueuedReport {

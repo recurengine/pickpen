@@ -25,10 +25,16 @@ import {
 	readInterrupted,
 	type TransferMark,
 } from "./transfer-journal";
-import { Applier, ApplyBlockedError } from "./applier";
+import { Applier, ApplyBlockedError, type DirRemoveSkipDetail } from "./applier";
 import { BaseStore } from "./base-store";
 import { mergeBlockedDetails, type BlockedPathInfo } from "./blocked";
-import { isMissingPathError, LocalWriteBlockedError, withPathContext, writeErrnoOf } from "./fs-errors";
+import {
+	DirRemoveSkippedError,
+	isMissingPathError,
+	LocalWriteBlockedError,
+	withPathContext,
+	writeErrnoOf,
+} from "./fs-errors";
 import { sha256Hex } from "./content-hash";
 import { LocalSnapshotBuilder } from "./local-snapshot";
 import { resolveConflictsByMerge, type MergePassResult } from "./merge-pass";
@@ -663,6 +669,32 @@ export class ReconcileSession {
 		for (const path of this.applySkippedPaths.keys()) this.nextDirtyPaths.add(path);
 		this.applySkippedPaths.clear();
 		this.applySkipStreaks.clear();
+	}
+
+	/**
+	 * 目录删除被跳过（非空/适配器失败）：按轮次聚合上报一次，只带计数与 errno、不带路径。
+	 * 上报队列按归一化消息指纹去重，重复轮次不会刷屏。
+	 */
+	private reportDirRemoveSkipped(
+		phase: "sync" | "recover",
+		details: readonly DirRemoveSkipDetail[],
+	): void {
+		if (details.length === 0) return;
+		const nonEmpty = details.filter((d) => d.reason === "not_empty").length;
+		const failed = details.length - nonEmpty;
+		const errnos = [
+			...new Set(
+				details
+					.map((d) => d.errno)
+					.filter((e): e is string => typeof e === "string" && e !== ""),
+			),
+		];
+		reportError(phase, new DirRemoveSkippedError({ nonEmpty, failed, errnos }), {
+			dirSkipCount: details.length,
+			dirSkipNonEmptyCount: nonEmpty,
+			dirSkipFailedCount: failed,
+			dirSkipErrno: errnos.join("/") || undefined,
+		});
 	}
 
 	/**
@@ -1548,6 +1580,7 @@ export class ReconcileSession {
 		// 13. 逐文件安全写入本地（§9.1 步骤 12）
 		await pendingStore.markCommitted(String(commit.revision));
 		await pendingStore.markApplying();
+		const dirRemoveSkipped: DirRemoveSkipDetail[] = [];
 		const skipped = await this.applier.applyPlan({
 			onProgress: this.beginPhase("applying"),
 			actions: planResult.apply_actions,
@@ -1560,7 +1593,9 @@ export class ReconcileSession {
 			isMobile: Platform.isMobile,
 			maxFileSizeBytes,
 			yieldControl: yc,
+			onDirRemoveSkipped: (detail) => dirRemoveSkipped.push(detail),
 		});
+		this.reportDirRemoveSkipped("sync", dirRemoveSkipped);
 		this.settleApplySkipped(skipped, [
 			...planResult.apply_actions.map((a) => a.path),
 			...planResult.conflict_copies.flatMap((c) => [c.path, c.source_path]),
@@ -1803,6 +1838,7 @@ export class ReconcileSession {
 				// 记录计划时目标的本地状态：重放间隔可能跨轮/重启，用户改过、删过或新建过时不能覆盖
 				const retryExpectedHashes = new Map<string, string>();
 				const retryExpectedAbsent = new Set<string>();
+				const dirRemoveSkipped: DirRemoveSkipDetail[] = [];
 				for (const a of pending.apply_actions) {
 					if (a.expected_hash !== undefined) retryExpectedHashes.set(a.path, a.expected_hash);
 					else if (a.expected_absent) retryExpectedAbsent.add(a.path);
@@ -1823,7 +1859,9 @@ export class ReconcileSession {
 						skippedPaths.add(p);
 						this.nextDirtyPaths.add(p);
 					},
+					onDirRemoveSkipped: (detail) => dirRemoveSkipped.push(detail),
 				});
+				this.reportDirRemoveSkipped("recover", dirRemoveSkipped);
 				this.beginPhase("finishing");
 				const isOutOfScope = (path: string): boolean => {
 					const e = manifest.entries[path];

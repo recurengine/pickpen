@@ -90,3 +90,36 @@ export class LocalWriteBlockedError extends Error {
 		this.errno = errno;
 	}
 }
+
+/** 远端目录删除在本地的跳过计数（按原因聚合，用于上报；不携带路径） */
+export interface DirRemoveSkipCounts {
+	/** 目录非空（磁盘上还有同步范围外的内容等）被跳过 */
+	nonEmpty: number;
+	/** 适配器 list/rmdir 抛错被跳过 */
+	failed: number;
+	errnos: string[];
+}
+
+/**
+ * 远端目录删除在本地被跳过（目录非空 / 适配器报错）：本地未删成功，下一轮重试。
+ * message 只含计数与 errno，不采集用户路径；路径明细只进本地调试日志。
+ */
+export class DirRemoveSkippedError extends Error {
+	readonly nonEmptyCount: number;
+	readonly failedCount: number;
+	readonly errnos: string[];
+
+	constructor(counts: DirRemoveSkipCounts) {
+		const parts: string[] = [];
+		if (counts.nonEmpty > 0) parts.push(`目录非空 ${counts.nonEmpty} 个`);
+		if (counts.failed > 0) {
+			const suffix = counts.errnos.length > 0 ? `（${counts.errnos.join("/")}）` : "";
+			parts.push(`适配器失败 ${counts.failed} 个${suffix}`);
+		}
+		super(`本地目录删除被跳过：${parts.join("，") || "未知原因"}`);
+		this.name = "DirRemoveSkippedError";
+		this.nonEmptyCount = counts.nonEmpty;
+		this.failedCount = counts.failed;
+		this.errnos = counts.errnos;
+	}
+}

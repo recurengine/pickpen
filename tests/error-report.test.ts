@@ -8,6 +8,7 @@ import { ErrorQueue, QUEUE_LIMIT, type EnqueueInput } from "../src/error-report/
 import { ErrorReporter } from "../src/error-report/reporter";
 import { sanitizeMessage, sanitizeText, truncateUtf8 } from "../src/error-report/sanitize";
 import type { QueuedReport, ReporterMeta } from "../src/error-report/types";
+import { DirRemoveSkippedError } from "../src/sync/fs-errors";
 import { UnsupportedEnvironmentError } from "../src/sync/remote";
 import { fnv1aHex, type KeyValueStore } from "../src/session-store";
 
@@ -352,6 +353,31 @@ describe("ErrorReporter", () => {
 		reporter.capture("sync", new Error("boom"));
 		await reporter.flush();
 		expect(send).not.toHaveBeenCalled();
+		reporter.dispose();
+	});
+
+	it("目录删除跳过聚合：DirRemoveSkippedError 入队，context 带 dir_skip_* 且消息不含路径", async () => {
+		const sent: QueuedReport[] = [];
+		const send = vi.fn(async (items: QueuedReport[]) => {
+			sent.push(...items);
+			return { accepted: items.length, retryAfterMs: 0 };
+		});
+		const { reporter } = reporterWith(send);
+		reporter.capture("sync", new DirRemoveSkippedError({ nonEmpty: 3, failed: 1, errnos: ["EPERM"] }), {
+			dirSkipCount: 4,
+			dirSkipNonEmptyCount: 3,
+			dirSkipFailedCount: 1,
+			dirSkipErrno: "EPERM",
+		});
+		await reporter.flush();
+		expect(sent).toHaveLength(1);
+		expect(sent[0].errorName).toBe("DirRemoveSkippedError");
+		expect(sent[0].message).toContain("目录非空 3 个");
+		expect(sent[0].message).toContain("适配器失败 1 个（EPERM）");
+		expect(sent[0].contextJson).toContain('"dir_skip_count":4');
+		expect(sent[0].contextJson).toContain('"dir_skip_non_empty_count":3');
+		expect(sent[0].contextJson).toContain('"dir_skip_failed_count":1');
+		expect(sent[0].contextJson).toContain('"dir_skip_errno":"EPERM"');
 		reporter.dispose();
 	});
 });

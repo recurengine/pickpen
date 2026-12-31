@@ -198,7 +198,8 @@ export default class PickpenPlugin extends Plugin {
 		this.settings.selective = normalizeSelectiveSettings(this.settings.selective);
 		this.settings.persist = () => this.persistSettings();
 		this.sessionStore.applyTo(this.settings);
-		debugLog.setEnabled(this.settings.debugLog);
+		// 正式包不提供调试日志开关（见 settings.ts 诊断区）：默认在内存记录最近日志，供「意见反馈」邮件附带
+		debugLog.setEnabled(this.settings.debugLog || process.env.PICKPEN_ENV === "prod");
 		errorReporter.setEnabled(this.settings.errorReport);
 		// 首次升级说明：仅在真正启用上报时提示一次，避免「默认开启」显得偷偷摸摸。
 		// 落盘不 await：这只是提示标记，写 data.json 不应拖慢启动；失败最多下次再提示一次。

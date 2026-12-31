@@ -205,6 +205,10 @@ export class ErrorReporter {
 			base_load_result: extra.baseLoadResult,
 			fs_errno: extra.fsErrno,
 			apply_failed_count: extra.applyFailedCount,
+			dir_skip_count: extra.dirSkipCount,
+			dir_skip_non_empty_count: extra.dirSkipNonEmptyCount,
+			dir_skip_failed_count: extra.dirSkipFailedCount,
+			dir_skip_errno: extra.dirSkipErrno,
 		};
 		return Object.fromEntries(Object.entries(context).filter(([, value]) => value !== undefined && value !== ""));
 	}
