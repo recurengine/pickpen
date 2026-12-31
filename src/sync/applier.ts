@@ -6,9 +6,9 @@
 //   顺序颠倒会读到已被远端内容覆盖的源（配置副本因此退化为注定 12021 的 GetBlob）
 // - 批量应用分批（25 文件或 50ms）checkpoint pending 并让出事件循环（§10.1）
 
-import { App, normalizePath } from "obsidian";
+import { App, TFolder, normalizePath } from "obsidian";
 
-import { isTooBig } from "../excludes";
+import { isHiddenOrDefaultExcluded, isTooBig, normalize } from "../excludes";
 import { openForLocal, remoteHash } from "../crypto/vault-key-store";
 import { debugLog } from "../debug-log";
 import { fsErrnoOf, isBusyPathError, isMissingPathError, withPathContext, writeErrnoOf } from "./fs-errors";
@@ -112,6 +112,34 @@ export class Applier {
 			// remove 才发现不存在，同样是幂等成功
 			if (!isMissingPathError(err)) throw err;
 		}
+	}
+
+	/**
+	 * 删除只含隐藏/默认排除内容的目录：优先走宿主回收站流程（尊重系统回收站 / 本地 .trash 偏好，
+	 * 可找回），宿主流程不可用或失败时退回递归删除。
+	 */
+	private async removeDirWithExcludedContent(path: string): Promise<void> {
+		const vault = this.app.vault;
+		const getAbstract = (vault as { getAbstractFileByPath?: (p: string) => unknown }).getAbstractFileByPath;
+		const folder = typeof getAbstract === "function" ? getAbstract.call(vault, path) : null;
+		const fileManager = (this.app as { fileManager?: { trashFile?: (file: unknown) => Promise<void> } })
+			.fileManager;
+		if (folder instanceof TFolder && typeof fileManager?.trashFile === "function") {
+			try {
+				await fileManager.trashFile(folder);
+			} catch (err) {
+				if (isMissingPathError(err)) return;
+				// 回收站流程不可用/失败：落到递归删除再试
+			}
+		}
+		let stillExists = true;
+		try {
+			stillExists = await vault.adapter.exists(path);
+		} catch {
+			// exists 抛错按仍存在处理，交给递归删除的异常分支
+		}
+		if (!stillExists) return;
+		await vault.adapter.rmdir(path, true);
 	}
 
 	/**
@@ -328,9 +356,39 @@ export class Applier {
 						continue;
 					}
 					if (listing.files.length > 0 || listing.folders.length > 0) {
+						// 目录里只剩隐藏/默认排除内容（不在同步范围）：随目录一并清理，避免 rmdir 永远跳过、
+						// 下一轮把仍在的目录当成「本地修改」put 回远端复活
+						const children = [...listing.files, ...listing.folders];
+						if (children.every((child) => isHiddenOrDefaultExcluded(normalize(child)))) {
+							try {
+								await this.removeDirWithExcludedContent(action.path);
+							} catch (err) {
+								if (isMissingPathError(err)) continue;
+								skipped.add(action.path);
+								const errno = writeErrnoOf(err);
+								debugLog.warn(
+									`[pickpen] 删除目录 ${action.path} 跳过：删除失败（${errno || (err as Error)?.message || String(err)}）`,
+								);
+								args.onDirRemoveSkipped?.({
+									path: action.path,
+									reason: "rmdir_failed",
+									errno: errno || undefined,
+								});
+								continue;
+							}
+							// 仅本地日志：路径与计数只进用户调试日志，不上报
+							debugLog.info(
+								`[pickpen] 删除目录 ${action.path}：仅含不同步内容（文件 ${listing.files.length} 个，子目录 ${listing.folders.length} 个），已一并移除`,
+							);
+							continue;
+						}
 						skipped.add(action.path);
+						const sample = children
+							.slice(0, 3)
+							.map((child) => normalize(child).split("/").pop() ?? child)
+							.join("、");
 						debugLog.warn(
-							`[pickpen] 删除目录 ${action.path} 跳过：非空（文件 ${listing.files.length} 个，子目录 ${listing.folders.length} 个）`,
+							`[pickpen] 删除目录 ${action.path} 跳过：非空（文件 ${listing.files.length} 个，子目录 ${listing.folders.length} 个${sample ? `；示例：${sample}` : ""}）`,
 						);
 						args.onDirRemoveSkipped?.({
 							path: action.path,

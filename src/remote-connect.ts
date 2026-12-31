@@ -292,7 +292,12 @@ export class RemoteClient {
 			try {
 				const res = await next(req);
 				const cost = Math.round(performance.now() - start);
-				debugLog.info(`[pickpen][请求] ${method} 成功（${cost}ms）`);
+				// 轮询心跳（GetVaultHead）每 20s 一次，prod 默认不记，避免把反馈日志尾部挤满
+				if (method === "sync.SyncService/GetVaultHead") {
+					debugLog.verbose(`[pickpen][请求] ${method} 成功（${cost}ms）`);
+				} else {
+					debugLog.info(`[pickpen][请求] ${method} 成功（${cost}ms）`);
+				}
 				return res;
 			} catch (err) {
 				const cost = Math.round(performance.now() - start);

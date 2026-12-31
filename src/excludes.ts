@@ -33,6 +33,16 @@ export function matchPattern(path: string, pattern: string): boolean {
 	return path === pattern || path.startsWith(pattern);
 }
 
+// 隐藏（. 开头）或默认排除项：只剩这类内容的目录可随远端目录删除一并清理。
+// 只认这两类（不含类型开关关闭、用户排除文件夹、超限/阻塞等同步范围内的用户数据）。
+export function isHiddenOrDefaultExcluded(path: string): boolean {
+	if (isHidden(path)) return true;
+	for (const pattern of DEFAULT_EXCLUDES) {
+		if (pattern && matchPattern(path, pattern)) return true;
+	}
+	return false;
+}
+
 export function isTooBig(size: number, maxFileSizeBytes: number): boolean {
 	return size > maxFileSizeBytes;
 }

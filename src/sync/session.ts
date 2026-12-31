@@ -1600,6 +1600,13 @@ export class ReconcileSession {
 			...planResult.apply_actions.map((a) => a.path),
 			...planResult.conflict_copies.flatMap((c) => [c.path, c.source_path]),
 		]);
+		// 每轮收尾的 info 摘要（只含计数、不含路径）：反馈邮件里能看到同步发生了什么，
+		// 而不是被轮询心跳占满
+		const actionCounts = { mkdir: 0, write: 0, trash: 0, rmdir: 0 };
+		for (const a of planResult.apply_actions) actionCounts[a.kind]++;
+		debugLog.info(
+			`[pickpen] 同步完成：rev ${head.revision}→${commit.revision}，提交 put ${planResult.puts.length}/delete ${planResult.deletes.length}，本地 mkdir ${actionCounts.mkdir}/write ${actionCounts.write}/trash ${actionCounts.trash}/rmdir ${actionCounts.rmdir}，跳过 ${skipped.length}`,
+		);
 		// 写盘的配置路径必须标脏重扫：配置目录不在 vault 索引里，写盘不产生任何 vault 事件，
 		// 内存快照会一直留着写盘前的旧内容。对账据此产出「内容已不是磁盘那份」的 put，
 		// 提交前复验必然失败 → 整轮（含同轮其它文件的改动）被放弃，用户看到「无变化」而改动传不出去。

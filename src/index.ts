@@ -200,6 +200,7 @@ export default class PickpenPlugin extends Plugin {
 		this.sessionStore.applyTo(this.settings);
 		// 正式包不提供调试日志开关（见 settings.ts 诊断区）：默认在内存记录最近日志，供「意见反馈」邮件附带
 		debugLog.setEnabled(this.settings.debugLog || process.env.PICKPEN_ENV === "prod");
+		debugLog.setVerbose(this.settings.debugLog);
 		errorReporter.setEnabled(this.settings.errorReport);
 		// 首次升级说明：仅在真正启用上报时提示一次，避免「默认开启」显得偷偷摸摸。
 		// 落盘不 await：这只是提示标记，写 data.json 不应拖慢启动；失败最多下次再提示一次。
@@ -1054,6 +1055,7 @@ export default class PickpenPlugin extends Plugin {
 	/** 调试开关变更时同步私有日志与只读诊断入口。 */
 	setDebugEnabled(enabled: boolean): void {
 		debugLog.setEnabled(enabled);
+		debugLog.setVerbose(enabled);
 		this.updateDebugHook();
 	}
 

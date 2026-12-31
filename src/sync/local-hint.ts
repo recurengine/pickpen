@@ -112,7 +112,7 @@ export class LocalHint {
 				this.pending.delete("*");
 				const force = this.pendingForceAudit;
 				this.pendingForceAudit = false;
-				debugLog.info(`[pickpen][LocalHint] 防抖任务执行（forceAudit=${force}）`);
+				debugLog.verbose(`[pickpen][LocalHint] 防抖任务执行（forceAudit=${force}）`);
 				this.session.requestRun(force ? { forceAudit: true } : undefined);
 			}, this.debounceMs()),
 		);

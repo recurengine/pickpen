@@ -44,10 +44,19 @@ class DebugLog {
 	private entries: DebugLogEntry[] = [];
 	private listeners = new Set<Listener>();
 	private enabled = false;
+	/** 显式调试开关（仅开发者打开设置里的调试日志时为 true）：心跳类高频日志只在此时记录 */
+	private verboseEnabled = false;
 
 	setEnabled(enabled: boolean): void {
 		this.enabled = enabled;
-		if (!enabled) this.clear();
+		if (!enabled) {
+			this.verboseEnabled = false;
+			this.clear();
+		}
+	}
+
+	setVerbose(enabled: boolean): void {
+		this.verboseEnabled = enabled;
 	}
 
 	subscribe(listener: Listener): () => void {
@@ -80,6 +89,12 @@ class DebugLog {
 	}
 
 	debug(...args: unknown[]): void {
+		this.emit("debug", args);
+	}
+
+	/** 高频噪声日志（轮询心跳等）：只有显式调试开关打开时才写缓冲，prod 默认不记 */
+	verbose(...args: unknown[]): void {
+		if (!this.verboseEnabled) return;
 		this.emit("debug", args);
 	}
 

@@ -111,7 +111,7 @@ export class Poller {
 		if (!this.started || !this.deps.canPoll() || !this.visible) return;
 		if (this.deps.session.isRunning()) return; // Session 运行中：由其结尾合并
 		const known = this.deps.getKnownHead();
-		debugLog.info(`[pickpen][HeadPoller] 轮询任务执行（knownRevision=${known?.revision ?? 0n}）`);
+		debugLog.verbose(`[pickpen][HeadPoller] 轮询任务执行（knownRevision=${known?.revision ?? 0n}）`);
 		try {
 			const head = await this.deps.remote.pollHead(known?.revision ?? 0n, known?.rootHash ?? "");
 			this.failures = 0;
@@ -120,6 +120,9 @@ export class Poller {
 				// 服务端下发间隔：以其为后续轮询基准（值域为秒级，bigint→number 无精度损失）
 				if (head.syncIntervalMs > 0n) this.serverIntervalMs = Number(head.syncIntervalMs);
 				if (!head.unchanged) {
+					debugLog.info(
+						`[pickpen][HeadPoller] 检测到远端变化（rev ${known?.revision ?? 0n}→${head.revision}），请求对账`,
+					);
 					this.deps.session.requestRun(); // Head 改变：触发对账，不触发本地全量扫描
 				}
 			}

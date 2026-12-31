@@ -25,7 +25,11 @@ function folder(path: string) {
 	return Object.assign(new TFolder(), { path, children: [] });
 }
 
-async function fakeDeps() {
+async function fakeDeps(
+	opts: { listFiles?: string[]; listFolders?: string[] } = {},
+) {
+	const listFiles = opts.listFiles ?? [`${DIR}/可见.md`];
+	const listFolders = opts.listFolders ?? [];
 	const baseEntries: Snapshot["entries"] = {
 		[DIR]: { state: "active", kind: KIND_DIR, file_id: "dir-1" } as Entry,
 	};
@@ -50,8 +54,14 @@ async function fakeDeps() {
 		pathEncryptionVersion: 0,
 	};
 	const dirFolder = folder(DIR);
-	const rmdir = vi.fn(async () => {});
-	const list = vi.fn(async () => ({ files: [`${DIR}/.hidden`], folders: [] as string[] }));
+	let dirExists = true;
+	const rmdir = vi.fn(async () => {
+		dirExists = false;
+	});
+	const list = vi.fn(async () => ({
+		files: dirExists ? listFiles : [],
+		folders: dirExists ? listFolders : [],
+	}));
 	const saveBase = vi.fn(async (snap: Snapshot) => {
 		base = snap;
 	});
@@ -69,15 +79,15 @@ async function fakeDeps() {
 						writeBinary: vi.fn(async () => {}),
 						stat: vi.fn(async () => null),
 						read: vi.fn(async () => ""),
-						exists: vi.fn(async (path: string) => path === DIR),
+						exists: vi.fn(async (path: string) => path === DIR && dirExists),
 						list,
 						mkdir: vi.fn(async () => {}),
 						rmdir,
 					},
 					getFiles: () => [],
-					getAllLoadedFiles: () => [dirFolder],
+					getAllLoadedFiles: () => (dirExists ? [dirFolder] : []),
 					getFileByPath: () => null,
-					getAbstractFileByPath: (path: string) => (path === DIR ? dirFolder : null),
+					getAbstractFileByPath: (path: string) => (path === DIR && dirExists ? dirFolder : null),
 					trash: vi.fn(async () => {}),
 				},
 				workspace: { getLeavesOfType: () => [] },
@@ -146,5 +156,29 @@ describe("目录删除被跳过上报", () => {
 			dirSkipNonEmptyCount: 1,
 			dirSkipFailedCount: 0,
 		});
+	});
+
+	it("只含隐藏文件的目录：远端删除时连同隐藏内容一并移除，不上报、下一轮不再 put", async () => {
+		reportErrorMock.mockClear();
+		const { deps, rmdir, commitSnapshot } = await fakeDeps({ listFiles: [`${DIR}/.nomedia`] });
+		const session = new ReconcileSession(deps as never);
+		session.requestRun({ forceAudit: true });
+		await waitForIdle(session);
+
+		expect(rmdir).toHaveBeenCalledTimes(1);
+		expect(rmdir).toHaveBeenCalledWith(DIR, true);
+		const reports = reportErrorMock.mock.calls.filter(([, err]) => err instanceof DirRemoveSkippedError);
+		expect(reports).toHaveLength(0);
+		const putsOf = (call: unknown[]): number => {
+			const req = call[0] as { puts?: unknown[] };
+			return req.puts?.length ?? 0;
+		};
+		for (const call of commitSnapshot.mock.calls) expect(putsOf(call)).toBe(0);
+
+		// 本地目录已不在：再跑一轮也不会把目录 put 回远端
+		session.requestRun({ forceAudit: true });
+		await waitForIdle(session);
+		session.dispose();
+		for (const call of commitSnapshot.mock.calls) expect(putsOf(call)).toBe(0);
 	});
 });
